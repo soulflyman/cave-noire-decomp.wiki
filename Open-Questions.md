@@ -7,46 +7,140 @@ fastest way to contribute.
 
 ## Dungeon mechanics ([Dungeon Mechanics](Dungeon-Mechanics))
 
-- **Darkness/torch mechanic**: visibility radius, "revealed tile" bitmap, the dither tile
-  graphic, the eyes-only monster sprite. Needs a savestate **several floors deep** (per
-  community info, darkness only starts on deeper floors) in a room with active darkness.
-- **"!!" floor-crack warning icon**: plausible code match, not dynamically triggered. Needs
-  a savestate on/next to an actually-cracking floor tile (tile ID `$1d` or `$23` ahead of
-  the player).
-- **"?" secret-wall warning icon**: same situation, needs a tile ID `$09` adjacent to the
-  player.
-- **Hole-jump icon**: needs a savestate directly facing a hole (tile ID `$0f` ahead).
-- **Warp mechanic**: the `$c427`/`$c428` address-pair hypothesis is plausible but completely
-  untested. Needs a savestate on/next to an actual warp tile.
-- **Lava**: no tile class identified at all. Needs a savestate in a room with lava tiles
-  (per the wiki, likely near Salamander spawns).
-- **Door** (dungeon exit): no tile class identified. Needs a savestate right after
-  completing the quest objective, standing at the exit.
+- ~~**Darkness/torch mechanic**~~ — confirmed: dither tile is raw VRAM id `$5f`, the
+  monster shows as a 2-sprite eye-pair (OAM tile `140`), and it's a real dynamic
+  fog-of-war with memory (revealed tiles stay revealed). `Akari` (item `$0d`) is a
+  one-shot "reveal more of this room now" burst, consumed on use, that does **not** reveal
+  hidden monsters (those need separate approach). The exact per-move reveal routine itself
+  is still unlocated — see [Dungeon Mechanics](Dungeon-Mechanics).
+- ~~**"!!" floor-crack warning / hole-jump mechanic**~~ — confirmed, and it turns out
+  they're the same tile: raw tile value `$1d` is completely harmless to stand on, but a
+  fast double-press of the facing direction jumps two tiles at once, skipping it entirely.
+  The `Call_000_3772`/`$0f` "hole-jump icon" hypothesis was a dead end - no such tile exists
+  in the tested room; what the community calls "a hole" is this same crack tile. See
+  [Dungeon Mechanics](Dungeon-Mechanics). Still open: the exact code that detects the fast
+  double-press and triggers the 2-tile jump.
+- ~~**"?" secret-wall warning icon**~~ — confirmed, and the `Call_000_2f48`/`$09` hypothesis
+  was wrong (same lesson as the hole-jump one): the real mechanism is `$c125` state 23
+  (`Jump_000_3e89_SecretPassageDispatch`), gated by a per-room, per-direction bitmask at
+  `$c20f`. Bumping a wall with its bit set starts a ~64-tick delay, then permanently clears
+  the bit, links the neighbor room via the same `$206b` table the warp mechanic uses, and
+  lets the player walk straight through - matching "opens via simply walking into it". Still
+  open: the exact render routine for the "?" bubble itself, and how/when `$c20f`'s bits get
+  set in the first place. See [Dungeon Mechanics](Dungeon-Mechanics).
+- ~~**Warp mechanic**~~ — confirmed exactly as hypothesized: `$c427`/`$c428` are a warp
+  pair's two room-index endpoints, and stepping onto the tile + pressing A teleports to
+  whichever endpoint isn't the current room, same floor, different room. See
+  [Dungeon Mechanics](Dungeon-Mechanics).
+- ~~**Lava**~~ — confirmed live by movement test: raw tile `$1b` zeroes `wPlayerHP` in a
+  single step and drops the main dispatcher into the death/floor-transition state cluster,
+  reproduced twice independently. See [Dungeon Mechanics](Dungeon-Mechanics) "Lava -
+  confirmed live". Two neighboring values (`$15`, `$19`) in the same tile field are very
+  likely also Lava but untested individually.
+- **Candidate Bridge tiles `$16`/`$17`**: a short, visually distinct strip inside the same
+  tile field as the confirmed Lava (`$1b`) above - every direct path from the one tested
+  savestate's spawn crosses the lava first. Needs a different savestate/room, or a way to
+  approach from the opposite side, to confirm without dying first.
+- **`$18`/`$1e` (pillar-looking tiles)**: movement test was inconclusive - an adjacent
+  monster's attack-targeting state corrupted the position reading mid-test (see
+  [Dungeon Mechanics](Dungeon-Mechanics) "`$c125` movement-substates", state `22`). Needs a
+  retest in a room with no monster nearby.
+- **`$20`**: movement test inconclusive - the test savestate's player was at 1 HP with an
+  active threat and died before reaching the tile. Needs a healthier savestate.
+- ~~**`$23`**~~ — the secret-passage hypothesis is ruled out directly: `$c20f` (the
+  per-room secret-passage bitmask) reads `0` for this room, meaning there's nothing for
+  that mechanism to reveal here. The movement block found while approaching it turned out
+  to be a more fundamental finding than `$23` itself - see the next bullet.
+- **Collision doesn't reliably match raw tile value**: found while testing `$23` above -
+  the player walked freely across four `$09`-valued cells, then bumped into a wall
+  one cell further that has the **exact same raw byte value** `$09` (confirmed by reading
+  WRAM directly). Partially traced (see [Dungeon Mechanics](Dungeon-Mechanics) "Movement
+  collision, partially traced"): found and confirmed the room-bounds check (8 rows x 10
+  columns, matching `tools/tile_grid.py`'s viewport dimensions) and a monster-occupancy
+  check with a class `18`/`19` exemption (now documented in
+  [Monster System](Monster-System)), but neither explains this specific block - no monster
+  was present at the blocking cell and it's well inside the 8x10 bounds. **Still open:**
+  the actual generic terrain-solid check, if one exists as a separate routine at all.
+- **`$0f`, `$11`, `$24`**: resolved as harmless walkable floor/decoration variants (no
+  effect observed stepping onto any of them) - no longer open, see
+  [Dungeon Mechanics](Dungeon-Mechanics) terrain-ID table.
+- **A possible "fake hole" / invisible walkable tile**: the official booklet warns "What at
+  first sight looks like a hole, may actually be an 'invisible tile' that can be walked
+  upon. If a Centipede or Tarantula walks above the hole, it could be an invisible tile."
+  Not matched to any raw tile value yet. Needs a savestate of a room with such a tile and
+  a ground-based monster observed crossing it.
+- ~~**Door** (dungeon exit)~~ — confirmed: approaching it and pressing A sets `$c100=12`,
+  triggering a fade + corridor-run animation and a results screen with a looping
+  per-monster kill list (name/weight/height). Still open: the exact input to dismiss the
+  results screen (nothing tried advanced past it), and the exact trigger condition for
+  the exit tile itself (looked like a generic wall tile class, so likely a hardcoded
+  coordinate check rather than a tile-class entry). See
+  [Dungeon Mechanics](Dungeon-Mechanics).
 - **Fairy Cage**: not investigated at all. Needs a savestate in a Fairy quest with a visible
   cage and the key item in inventory.
-- **Ganseki item effect** (fill hole/rock barrier): needs a savestate with the Ganseki item
-  in inventory, standing next to a hole.
-- **Oriru item effect** (place stairs on adjacent tile): needs a savestate with the Oriru
-  item in inventory.
+- **Ganseki item effect** (fill hole/rock barrier): the official instruction booklet
+  confirms this behavior in text ("When placed on top of a hole or lava, it creates a tile.
+  When placed on a tile, it creates an obstacle.") but it's not yet matched to a specific
+  item ID or confirmed live. Needs a savestate with the Ganseki item in inventory, standing
+  next to a hole.
+- **Oriru item effect** (place stairs on adjacent tile): booklet-confirmed in text ("If
+  there are no obstacles, creates stairs leading to the next level."), same caveat as
+  Ganseki above. Needs a savestate with the Oriru item in inventory.
+- ~~**The "real" two-phase treasure chest**~~ — resolved: it's the same `$d500`
+  tile-overlay mechanism after all, the bit 7 meaning was just initially read backwards.
+  Bit 7 set = still-closed chest (select with direction + A opens it, revealing the item
+  without collecting it); bit 7 clear = item lying exposed (walk onto it + A collects it).
+  Gold-pile item types `$10`/`$11` skip the closed-chest step and are found already
+  exposed. See [Dungeon Mechanics](Dungeon-Mechanics).
 
 ## Monster system ([Monster System](Monster-System))
 
-- **Monster type → stats table**: only type `$01` (Crab) has been confirmed via real
-  combat. The other 22 StrategyWiki monster types each need a savestate with a visible,
-  undamaged specimen (to read struct offsets `$06`/`$09`) and a few turns of observation (to
-  confirm movement pattern).
-- **Struct offsets `$05`/`$07`/`$08`** (always `2`/`4`/`2` for Crab so far): need at least
-  one more monster type to tell whether these are per-type attack/defense/lucky-like
-  attributes or constants across all types.
-- **Offset `$00`'s value** (always `6` for a living monster so far): needs a different
-  monster type to check whether this varies.
+- ~~**Monster type → stats table**~~ — resolved: the per-class stat table is fully decoded
+  (32 classes), and there's no single static type→class table - class and type are both
+  supplied directly by the room/quest's own encounter descriptor data at spawn time (see
+  [Monster System](Monster-System) "Type -> class resolution"). Crab (`$01`) = class `6`,
+  Tarantula (`$03`) = class `3`, the stationary boulder (`$02`) = class `4`, all confirmed
+  byte-for-byte against live captures. ~20 StrategyWiki types still unidentified, each
+  needing a savestate with a visible, undamaged specimen.
+- **What struct offset `$09` actually is**: confirmed from the stat table to generally
+  differ from current HP (`$06`), contradicting the old "max HP" assumption. Searched
+  statically for every direct reader of this offset in bank 0/1 - found none outside the
+  spawn-time bulk copy (the confirmed damage formula only reads offsets `$03`/`$06`). So
+  either it's read through a path not yet located, or it's write-only in the traced code.
+  Needs a live combat test on a class where it clearly differs from HP, to narrow down what
+  it affects (if anything observable).
+- **A `$01`-type conflict**: a second creature sharing Crab's type byte (`$01`) but with
+  HP 8 instead of Crab's confirmed 5 turned up in two savestates. Needs a live combat test
+  (HP-decrease tracking, as used for Crab) to figure out whether it's a real variant or a
+  misread - and which stat class it uses (Crab's is `6`).
+- A possible **real Minotaur**: a third creature in a Crab/boulder savestate used class
+  `19` (HP `7`, distinct from both). Needs its own savestate to confirm type ID and
+  movement pattern.
 
 ## Item system ([Item System](Item-System))
 
-- **~18 unidentified item type IDs**: Kaifuku, Dokukeshi, Tobu, Change, Mamori, Toumei,
-  Lucky, Oriru, Akari, Fire, Faigaa, Ganseki, Kagi, Gold. For each: a savestate with that
-  specific item in inventory (`wInventory`, `$c140`-`$c147`), then use it and watch the
-  `$c516`/effect-dispatcher jump.
+- **Four item type IDs never traced at all**: `$0f`, `$15`, `$16`, `$17` (see
+  [Item System](Item-System) "Fully untraced dispatch entries"). Purely static work -
+  decode their `Call_001_5190_ItemUseEffectDispatch` entries the same way `$13`/`$20` were
+  done. The official instruction booklet's "Fly" (warp to another spot in the same room)
+  and "transforms a monster" effects don't match any already-traced ID, making them the
+  leading candidates for these four.
+- **~7 item type IDs with known behavior but unconfirmed exact name**: `$04`/`$05`/`$08`/
+  `$09`/`$0b`/`$0c`/`$0e`/`$13`/`$20` (see [Item System](Item-System) "Partially understood"
+  for what each one's code actually does - a real master dispatch table was found at
+  `Call_001_5190_ItemUseEffectDispatch`, bank 1 `$5190`). `$14` = Kagi is a confident static
+  deduction from that same table but still not live-confirmed. `$13` and `$20` are now also
+  fully traced statically: `$13` scans all 36 monster slots for a type match against
+  `$c420` and decrements a per-room/per-type counter for each hit (plausible repel/banish
+  effect); `$20` **increments its own inventory slot in place** (turning it into the
+  never-otherwise-seen item `$21`) and then scans the room's tiles for something before
+  showing a visual effect - unusually, it's not a normal "use and consume" item at all. For
+  each: a savestate with that specific item in inventory (`wInventory`, `$c140`-`$c147`),
+  then use it and watch what actually happens on screen.
+- **Still fully unidentified**: Tobu (warp), Gold (no slot - see `$10`/`$11` in
+  [Dungeon Mechanics](Dungeon-Mechanics) for the likely actual candidates).
+- **Raw tile `$22`**: statically deduced to be the Fairy Cage (item `$14`/Kagi's effect
+  code scans for it) - needs a Fairy-quest savestate with a visible cage to confirm.
 - **Sword/shield bonus actually applied in combat**: the bonus tables themselves are
   confirmed from ROM bytes, but applying one and then fighting with it hasn't been tested
   live. Needs a savestate with a sword or shield in inventory, followed by a combat test.
@@ -58,13 +152,35 @@ fastest way to contribute.
   this quest type/level. Needs a savestate of quest 1 at a higher level to compare.
 - **Secret passages in the same test room**: searched, not found — possibly the same
   room-specific anomaly. Worth retrying in a different dungeon/quest type.
-- **Ambiguous labels in `bank_002.asm`** (`jr_002_6e0d`, `jr_002_6e39`): these sit inside
-  what's otherwise clearly the quest-objective data table (`$6e00`-`$6e37`), and might be
-  real reachable code or pure disassembly artifacts. A PyBoy hook on both addresses during
-  an actual quest start (tried for all 4 quest types) would settle it either way.
-- **Game Over trigger #3** (`$0d4c`, gated by a `$c149` countdown in an unidentified game
-  state): needs a savestate shortly before this specific kind of Game Over to trace which
-  state it belongs to.
-- **Quest type 3/4 (Orb/Fairy) objective addresses**: derived statically from the ROM bank 2
-  header table, unlike quest types 1/2 which were confirmed live against the HUD. Needs
-  savestates with an active Orb or Fairy quest to confirm the same way.
+- ~~**Ambiguous labels in `bank_002.asm`** (`jr_002_6e0d`, `jr_002_6e39`)~~ — resolved
+  statically: both are pure disassembly artifacts, not reachable code. Every reference to
+  either label is itself another `jr` instruction inside the same byte range
+  (`$6d19`-`$6e6b`); nothing outside that range ever calls or jumps in. That whole range
+  shows the classic signature of raw data mis-decoded as Z80 opcodes (endlessly repeating
+  register-pair ops like `ld l,c`/`xor d`/`ld a,[bc]`), running right up to the already
+  -confirmed real quest-objective table at `$6e10`. See [Quest System](Quest-System).
+- ~~**Game Over trigger #3's game state**~~ — resolved statically: it's main dispatcher
+  state `$c100 = 11`, found by reading the inline `rst RST_00` jump table at bank 0 `$0af8`
+  directly from the ROM bytes (entry 11 = `$0d4c`'s handler at `$0d48`). The handler looks
+  like part of the stairs-down/corridor-run floor-transition animation cluster (states
+  `4`, `8`-`12`), so this is likely a defensive fallback rather than a distinct timed death
+  cause. Still open: no literal store ever sets `$c100` to `11`, so how/when the dispatcher
+  actually enters this state wasn't found — would need a savestate shortly before this
+  Game Over to trace live. See [Player Death and Game Over](Player-Death-and-Game-Over).
+- ~~**Quest type 3/4 (Orb/Fairy) objective addresses**~~ — confirmed live: an autowalker-
+  found Orb-quest savestate showed `$c16d=1` matching its confirmation scroll text ("search
+  for 1 orb"), and a Fairy-quest savestate showed `$c170=1` matching its "0/1" HUD readout.
+  See [Quest System](Quest-System).
+- **The actual code that writes the resolved quest target into `$c16b`/`$c16d`/`$c16e`/
+  `$c170` at quest start**: searched further and ruled out one more false lead (a literal
+  `$6e1c` operand in bank 0 that turned out to belong to a sound-engine routine with bank 4
+  paged in, unrelated to the bank 2 quest table). Still not found - these four addresses are
+  never written via a literal store anywhere in bank 0/1, only ever read (for HUD display).
+  Must happen through a fully computed/indirect write not yet isolated. Needs a savestate
+  right at quest start with a memory-write watchpoint on these four addresses.
+- **A second, independent per-floor "bonus feature" system** (`$c271`-`$c27a`, distinct from
+  the known `$c300` object table): found and structurally traced (see
+  [Dungeon Mechanics](Dungeon-Mechanics) "A second, separate per-floor 'bonus feature'
+  roll"), but what it actually controls in-game is unconfirmed - nothing reads
+  `$c272`-`$c27a` back via a literal address. Needs a savestate at floor generation with
+  `$c271`-`$c27a` and the bank 3 `$5655` per-quest/floor template dumped.
