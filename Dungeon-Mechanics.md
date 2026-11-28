@@ -169,24 +169,62 @@ play across several savestates.
 
 #### Known raw terrain tile IDs (bit 7 clear)
 
-Built up from room dumps across many savestates/sessions; only the ones below have a
-confirmed or strongly-suspected meaning; plenty of other values (`$0b`, `$0c`, `$0d`,
-`$0e`, `$20`, ...) show up regularly in dumps and are still unidentified.
+Built up from room dumps across many savestates/sessions, cross-checked against the
+auto-generated [Sprite Glossary](Sprite-Glossary) (one cropped image per raw ID - handy for
+spotting these by eye). The wall/corner set (`$01`-`$0d`) was identified in one batch by the
+user from the glossary images directly - orientation naming convention: for a corner tile,
+the direction is which way the corner's point/convex edge faces (e.g. "outer corner NW"
+points away from the room, towards the top-left).
 
 | Raw value | Meaning | Confidence |
 |---|---|---|
 | `$00` | Open floor | Confirmed (ubiquitous, matches walkable areas) |
-| `$06`/`$07`/`$08`/`$09` | Wall, various border orientations | Confirmed as solid/wall-class (consistently forms room borders), exact per-value orientation not individually confirmed |
+| `$01` | Stone wall, outer corner NW | Confirmed (user-reported) |
+| `$02` | Stone wall, outer corner NE | Confirmed (user-reported) |
+| `$03` | Stone wall, outer corner SW | Confirmed (user-reported) |
+| `$04` | Stone wall, outer corner SE | Confirmed (user-reported) |
+| `$05` | Stone wall, north-facing | Confirmed (user-reported) |
+| `$06` | Stone wall, west-facing | Confirmed (user-reported) |
+| `$07` | Stone wall, south-facing | Confirmed (user-reported) |
+| `$08` | Stone wall, east-facing - **plain**, not a stairs-trigger tile (see the note right after this table - don't confuse with the *resolved tile class* `$08` the movement dispatcher above uses, that's a different number space) | Confirmed (user-reported) |
+| `$09` | Wall (border) - but see the collision caveat below | Confirmed as common, exact collision rule open |
+| `$0a` | Stone wall, inner corner SE | Confirmed (user-reported) |
+| `$0b` | Stone wall, inner corner NE | Confirmed (user-reported) |
+| `$0c` | Stone wall, inner corner SW | Confirmed (user-reported) |
+| `$0d` | Stone wall, inner corner NW | Confirmed (user-reported) |
+| `$0e` | **Hole**, specifically the variant used when the tile directly above it is a different floor tile - renders with foliage/vegetation visually hanging down into the hole from above | Confirmed (user-reported) |
 | `$10` | Stairs down | Confirmed live (`save_002.state`, user-identified in the grid tool at F3) |
 | `$1d` | Floor crack ("!!" warning) - see the hole-jump section above | Confirmed |
-| `$1b` | **Lava** | **Confirmed live, twice independently** - see "Lava" below |
+| `$1b` | **Lava** - but see the bridge conflict note right below this table | **Confirmed live, twice independently** - see "Lava" below |
 | `$11` | **Dungeon exit (Door)** - see "Dungeon exit" below | Confirmed (user-reported, independently corroborated) |
-| `$24` | Harmless floor variant, seen at a room's south border | Confirmed walkable, no side effect observed |
-| `$15`, `$19` | Same dense wavy texture as the confirmed-lethal `$1b`, in the same room | Not individually tested, but very likely also Lava given the shared visual pattern |
-| `$16`, `$17` | A short, visually distinct double-tile strip breaking up the `$15`/`$19`/`$1b` wavy texture - candidate **Bridge** (manual: "you can walk across it normally") | Unconfirmed - every direct approach path from the one tested savestate's spawn point crosses the lethal `$1b` first, so this couldn't be reached without dying; needs a different savestate/approach angle |
+| `$24` | **Secret-passage opening** - the tile revealed once a hidden wall has been bumped and the ~64-tick delay elapses (see "The secret-passage mechanic" below) | Confirmed (user-reported) |
+| `$15`, `$16` | User-reported as **part of a lava-crossing bridge** - possibly a reusable "crossing" tile set also used for other hazard types (water, chasm) if it isn't a multi-layer composite. Conflicts with `$1b`'s confirmed-lethal movement test and `$15`'s earlier "probably also lava" guess - see the conflict note below | Reported, not yet live-tested against this specific claim |
+| `$19` | Lava field (same texture as `$1b`) | Plausible, untested individually |
+| `$17` | Visually distinct double-tile strip breaking up the `$15`/`$19`/`$1b` wavy texture - candidate **Bridge** deck (manual: "you can walk across it normally") | Unconfirmed - every direct approach path from the one tested savestate's spawn point crosses the lethal `$1b` first, so this couldn't be reached without dying; needs a different savestate/approach angle |
 | `$18`, `$1e` | A paired column/pillar decoration (`$18` cap, `$1e` body) seen forming two vertical architectural strips in an `autowalker.py`-found room | Test inconclusive - an adjacent monster's attack-targeting state (`$c125=22`, see below) corrupted the player-position reading mid-test; needs a retest without a monster nearby |
 | `$20` | Seen at a room border | Test inconclusive - the test savestate's player was already at 1 HP with an active threat nearby and died before reaching the tile; needs a healthier savestate |
 | `$23` | Sits inside a small alcove, approached by walking across several `$09`-valued cells before bumping into a wall (`$c125=7`) one cell short of it | Secret-passage mechanism ruled out directly (`$c20f=0` for this room - nothing to discover) - see the collision caveat right below the table for why this block is actually more interesting than `$23` itself |
+
+**A naming-space note on `$08`:** don't confuse this raw terrain byte (plain east wall, per
+the table above) with the *resolved tile class* `$08` referenced in the tile-class
+dispatcher table near the top of this page (which triggers the stairs-type lookup) - those
+are two different, unrelated number spaces (raw room byte vs. the class `Call_000_2ef1`
+resolves it to), exactly the translation gap the Sprite Glossary's intro callout warns
+about. The coincidence that both happen to be `$08` is just that - a coincidence.
+
+**A conflict worth flagging:** the user identified `$15`/`$16`/`$1b` together as part of a
+bridge crossing the lava (not the lava itself), based on the Sprite Glossary images. This
+sits awkwardly next to the hard movement-test result above (stepping onto `$1b` zeroed HP
+instantly, reproduced twice). Leading hypothesis, not yet confirmed: `$1b` could be the
+bridge's *edge/railing* graphic rather than its safe walkable deck - stepping onto the
+railing could plausibly still mean "falling off the bridge into the lava" mechanically, which
+would make both reports correct at once (visually part of the bridge structure, mechanically
+still lethal). The room's actual walkable deck tiles, if any, are still unconfirmed - `$16`/
+`$17` are the leading candidates (a visually distinct strip breaking up the `$1b`/`$15`/`$19`
+wavy texture), but every direct path to them from the one tested savestate's spawn point
+crosses `$1b` first. Needs either a different savestate/approach angle, or a deliberate test
+standing one tile further back and single-stepping onto `$16`/`$17` specifically without
+touching `$1b` on the way.
 
 #### A collision caveat: `$09` is not reliably "wall" on its own
 
@@ -282,6 +320,9 @@ State 23's handler (`$3e89`, the `$c125` jump table's 24th entry, renamed
   (`Call_000_3f7c`) / `..Dir3` (`Call_000_3fc9`).
 - If no bit is set (nothing left to discover that way), it falls back to the normal
   state 0/1 idle handling.
+- The opening left behind once the wall is gone: user-reported as raw terrain `$24` (see
+  the terrain-ID table above) - not independently re-derived from this specific code path,
+  but consistent with the tile appearing only after a secret passage opens.
 
 Live value trace for the south test: `$c20f` `0b0100` → (after the ~64-tick delay) `0`,
 scratch room-index register `$c262` → `2` (the destination room), then `$c125` returns to
