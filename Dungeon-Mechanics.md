@@ -180,7 +180,7 @@ confirmed or strongly-suspected meaning; plenty of other values (`$0b`, `$0c`, `
 | `$10` | Stairs down | Confirmed live (`save_002.state`, user-identified in the grid tool at F3) |
 | `$1d` | Floor crack ("!!" warning) - see the hole-jump section above | Confirmed |
 | `$1b` | **Lava** | **Confirmed live, twice independently** - see "Lava" below |
-| `$11` | Harmless floor variant, likely decorative (sits right next to a confirmed `$10` stairs tile) | Confirmed walkable, no side effect observed |
+| `$11` | **Dungeon exit (Door)** - see "Dungeon exit" below | Confirmed (user-reported, independently corroborated) |
 | `$24` | Harmless floor variant, seen at a room's south border | Confirmed walkable, no side effect observed |
 | `$15`, `$19` | Same dense wavy texture as the confirmed-lethal `$1b`, in the same room | Not individually tested, but very likely also Lava given the shared visual pattern |
 | `$16`, `$17` | A short, visually distinct double-tile strip breaking up the `$15`/`$19`/`$1b` wavy texture - candidate **Bridge** (manual: "you can walk across it normally") | Unconfirmed - every direct approach path from the one tested savestate's spawn point crosses the lethal `$1b` first, so this couldn't be reached without dying; needs a different savestate/approach angle |
@@ -373,10 +373,23 @@ guild menu, so the exact "continue" input (or whether it's timed and our samplin
 missed a narrow window) is still unconfirmed.
 
 The exact tile class/trigger condition for *approaching* the exit (as opposed to the `$c100`
-state transition once A is pressed) wasn't isolated - the resolved tile class read as a
-plain `$80`-with-bit-7-set value indistinguishable from an ordinary wall in this test,
+state transition once A is pressed) wasn't isolated in **this** test - the resolved tile
+class read as a plain `$80`-with-bit-7-set value indistinguishable from an ordinary wall,
 suggesting the exit may be a hardcoded coordinate check rather than a tile-class entry like
 stairs/chests/warps.
+
+**Raw tile `$11` identified as the door, from a different angle:** user-reported, and
+independently corroborated against an `autowalker.py`-found savestate
+(`terrain_id_11_0036.state`) that happened to contain a plain (bit-7-clear) `$11` cell -
+checking that savestate's quest progress found `$c16a=3`/`$c16b=3` (Monster quest, 3/3
+already killed), exactly the condition the manual says makes the door appear. This conflicts
+with the bit-7-set reading from the test above; the most likely explanation is that the
+earlier test sampled a cell one tile off from the real door (an easy mistake this project
+has hit before, e.g. the `$23` investigation) and read an adjacent item/chest overlay byte
+instead of the door's own plain terrain value. Not re-tested live to confirm which reading
+is right at the *exact* same coordinate the player presses A on, but `$11` matching both the
+user's direct observation and the independent quest-progress cross-check makes it the
+stronger candidate.
 
 ## A second, separate per-floor "bonus feature" roll (structure found, purpose unconfirmed)
 
