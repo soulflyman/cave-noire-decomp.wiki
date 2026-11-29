@@ -55,6 +55,11 @@ confirmed live, not just statically derived. The exact write-time code still was
 down (see below and [Open Questions](Open-Questions)), but the *result* is now
 cross-checked against real gameplay for every quest type.
 
+A second `autowalker.py` run also turned up **level-2** instances of both: `$c170=2` for an
+Orb quest at level 2, and `$c170=2` for a Fairy quest at level 2 - both matching the ROM
+table's level-2 entries (`$6e24`/`$6e2e`, value `02`) exactly, extending the live
+cross-check beyond level 1.
+
 **Not found:** the actual code that reads this header/table at quest-start time and writes
 the resolved value into `$c16b` etc. — this likely involves an explicit ROM bank switch to
 bank 2 that wasn't traced. The table itself was located by directly searching the ROM bytes

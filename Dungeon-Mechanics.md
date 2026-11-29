@@ -481,7 +481,7 @@ screenshot:
 | `5` | "どくけし をひろった。" ("Picked up Dokukeshi.") | Item-pickup confirmation popup |
 | `14` | Character sheet (name, HP, こうげき/ラッキー/ぼうぎょ/たいちょう - attack/lucky/defense/condition) | Camp stats screen (Start button, see the official manual's "Getting Started") |
 
-States `13`, `18`, `22` were also flagged but their screenshots just showed ordinary
+States `13`, `18`, `22`, `10`, `24` were also flagged but their screenshots just showed ordinary
 mid-movement dungeon frames with no obvious distinguishing UI - likely fine-grained
 animation sub-steps of the walk/monster-turn cycle rather than separate mechanics, but not
 individually confirmed. State `22` specifically showed up repeatedly alongside a visible,
