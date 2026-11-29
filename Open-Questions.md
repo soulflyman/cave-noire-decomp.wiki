@@ -74,11 +74,11 @@ fastest way to contribute.
   shrine/altar room, not investigated further. See `scratch/states/autowalker/
   terrain_id_12_0002.state` (same room also has `terrain_id_13_0003.state`/
   `terrain_id_14_0004.state`).
-- **Candidate secret-passage transition tile `$25`**: seen once with `$c125=23` (the
-  confirmed secret-passage dispatch state) active and a "?" bubble visible on screen -
-  plausibly the wall tile's appearance *during* the countdown, before it becomes the
-  already-confirmed `$24` once the passage fully opens. Not confirmed by watching one
-  specific tile transition from `$25` to `$24` over time. See
+- ~~Candidate secret-passage transition tile `$25`~~ — tested and ruled out: let the
+  `$c125=23` countdown in that savestate run to completion, and the cell never changed
+  from `$25` (`$c20f` was `0` throughout - no passage was actually pending in that room).
+  `$25`'s real meaning is back to unidentified, and now so is why state 23 was entered
+  there at all with a "?" bubble showing but nothing to reveal. See
   [Dungeon Mechanics](Dungeon-Mechanics) terrain-ID table.
 - **A possible "fake hole" / invisible walkable tile**: the official booklet warns "What at
   first sight looks like a hole, may actually be an 'invisible tile' that can be walked
