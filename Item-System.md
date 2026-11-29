@@ -159,6 +159,20 @@ mechanic - it's deliberately triggered by using that item, not by bumping a wall
 | `$18`-`$1b` | Sword, +1/+2/+3/+5 attack; item-screen name confirmed for `$18`: マホウノケン/Mahou no Ken | Mahou/Honoo/Inazuma/Densetsu no Ken |
 | `$1c`-`$1f` | Shield, +1/+2/+3/+5 defense | Ki/Tetsu/Hagane/Densetsu no Tate |
 
+## A generic "unidentified scroll" ground icon (user-reported)
+
+Item `$05`'s floor/chest icon (see the [Sprite Glossary](Sprite-Glossary)) is a plain
+scroll graphic - and per the user, this is a generic "not yet identified" ground sprite:
+several different scroll-type items share this same look while lying in the dungeon, and
+which specific effect it actually is only becomes known once picked up and used. Mechanically
+distinct from the closed-chest overlay bit (see [Dungeon Mechanics](Dungeon-Mechanics)) -
+this is a shared *item-icon* convention, not a chest state - but conceptually the same idea:
+the ground graphic alone doesn't reveal the real item type. Only confirmed for `$05`
+itself so far; the other "scan tile"/"Lucky-scaled buff" items below (`$04`, `$08`, `$09`,
+`$0b`, `$0c`, `$0e`) are structurally similar scroll-style consumables and plausible
+candidates for sharing this same generic icon, but not individually confirmed - would need
+a savestate showing each one lying on the ground to check.
+
 ## Partially understood - behavior known, exact name not pinned down
 
 Traced via `Call_001_5190_ItemUseEffectDispatch` (see "Item-use flow" above), but not yet
