@@ -37,15 +37,13 @@ fastest way to contribute.
   reproduced twice independently. See [Dungeon Mechanics](Dungeon-Mechanics) "Lava -
   confirmed live". Two neighboring values (`$15`, `$19`) in the same tile field are very
   likely also Lava but untested individually.
-- **Candidate Bridge tiles `$15`/`$16`/`$17`**: user-reported from the Sprite Glossary
-  images that `$15`/`$16`/`$1b` together are part of a bridge crossing the lava - which
-  conflicts with `$1b`'s confirmed-lethal movement test (see
-  [Dungeon Mechanics](Dungeon-Mechanics) "A conflict worth flagging" for the leading
-  reconciliation hypothesis: `$1b` might be the bridge's railing/edge, still lethal to step
-  on, while the actual safe deck is `$16`/`$17`). Every direct path from the one tested
-  savestate's spawn crosses `$1b` first, so none of these have been individually movement-
-  tested yet. Needs a different savestate/room, or a way to approach from the opposite
-  side, to test `$15`/`$16`/`$17` without dying on `$1b` first.
+- **Candidate Bridge deck tiles `$16`/`$17`** (and `$15`'s exact role): resolved that `$1b`
+  is the bridge's pillar/pier graphic (user-clarified - sits in the lava, directly below a
+  deck tile, not walkable itself; see [Dungeon Mechanics](Dungeon-Mechanics) "Lava"). Still
+  open: which of `$15`/`$16`/`$17` is the actual walkable deck vs. more pillar/support art -
+  every direct path from the one tested savestate's spawn crosses `$1b` first, so none of
+  these have been individually movement-tested yet. Needs a different savestate/room, or a
+  way to approach from the opposite side, to test them without dying on `$1b` first.
 - **`$18`/`$1e` (pillar-looking tiles)**: movement test was inconclusive - an adjacent
   monster's attack-targeting state corrupted the position reading mid-test (see
   [Dungeon Mechanics](Dungeon-Mechanics) "`$c125` movement-substates", state `22`). Needs a

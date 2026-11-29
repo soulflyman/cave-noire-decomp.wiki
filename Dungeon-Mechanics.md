@@ -195,10 +195,10 @@ points away from the room, towards the top-left).
 | `$0e` | **Hole**, specifically the variant used when the tile directly above it is a different floor tile - renders with foliage/vegetation visually hanging down into the hole from above | Confirmed (user-reported) |
 | `$10` | Stairs down | Confirmed live (`save_002.state`, user-identified in the grid tool at F3) |
 | `$1d` | Floor crack ("!!" warning) - see the hole-jump section above | Confirmed |
-| `$1b` | **Lava** - but see the bridge conflict note right below this table | **Confirmed live, twice independently** - see "Lava" below |
+| `$1b` | **Bridge pillar/pier** - the support structure poking up out of the lava that a walkable bridge deck tile sits on top of; always directly below a deck tile, never itself walkable | Confirmed live (user-clarified the role; the movement test's instant-HP-wipe is consistent: stepping where the pillar is means missing the deck and falling in) |
 | `$11` | **Dungeon exit (Door)** - see "Dungeon exit" below | Confirmed (user-reported, independently corroborated) |
 | `$24` | **Secret-passage opening** - the tile revealed once a hidden wall has been bumped and the ~64-tick delay elapses (see "The secret-passage mechanic" below) | Confirmed (user-reported) |
-| `$15`, `$16` | User-reported as **part of a lava-crossing bridge** - possibly a reusable "crossing" tile set also used for other hazard types (water, chasm) if it isn't a multi-layer composite. Conflicts with `$1b`'s confirmed-lethal movement test and `$15`'s earlier "probably also lava" guess - see the conflict note below | Reported, not yet live-tested against this specific claim |
+| `$15`, `$16` | User-reported as **part of the lava-crossing bridge** alongside `$1b` - possibly a reusable "crossing" tile set also used for other hazard types (water, chasm) if it isn't a multi-layer composite | Reported; which of these is the actual walkable deck (vs. more pillar/support art) isn't individually live-tested yet |
 | `$19` | Lava field (same texture as `$1b`) | Plausible, untested individually |
 | `$17` | Visually distinct double-tile strip breaking up the `$15`/`$19`/`$1b` wavy texture - candidate **Bridge** deck (manual: "you can walk across it normally") | Unconfirmed - every direct approach path from the one tested savestate's spawn point crosses the lethal `$1b` first, so this couldn't be reached without dying; needs a different savestate/approach angle |
 | `$18`, `$1e` | A paired column/pillar decoration (`$18` cap, `$1e` body) seen forming two vertical architectural strips in an `autowalker.py`-found room | Test inconclusive - an adjacent monster's attack-targeting state (`$c125=22`, see below) corrupted the player-position reading mid-test; needs a retest without a monster nearby |
@@ -212,14 +212,16 @@ are two different, unrelated number spaces (raw room byte vs. the class `Call_00
 resolves it to), exactly the translation gap the Sprite Glossary's intro callout warns
 about. The coincidence that both happen to be `$08` is just that - a coincidence.
 
-**A conflict worth flagging:** the user identified `$15`/`$16`/`$1b` together as part of a
-bridge crossing the lava (not the lava itself), based on the Sprite Glossary images. This
-sits awkwardly next to the hard movement-test result above (stepping onto `$1b` zeroed HP
-instantly, reproduced twice). Leading hypothesis, not yet confirmed: `$1b` could be the
-bridge's *edge/railing* graphic rather than its safe walkable deck - stepping onto the
-railing could plausibly still mean "falling off the bridge into the lava" mechanically, which
-would make both reports correct at once (visually part of the bridge structure, mechanically
-still lethal). The room's actual walkable deck tiles, if any, are still unconfirmed - `$16`/
+**Reconciled (user-clarified):** the user identified `$15`/`$16`/`$1b` together as part of a
+bridge crossing the lava, based on the Sprite Glossary images - which initially sat
+awkwardly next to the hard movement-test result above (stepping onto `$1b` zeroed HP
+instantly, reproduced twice). Resolved: **`$1b` is the bridge *pillar/pier* graphic** - the
+part of the support structure poking up out of the lava that the actual walkable bridge
+deck sits on top of - so it's always directly below a walkable bridge tile, not something
+the bridge deck itself occupies. Stepping where a pillar is (rather than the deck resting on
+it) means missing the bridge and falling into the lava, which is exactly consistent with the
+confirmed-lethal movement test - both reports were correct, just describing different parts
+of the same structure. The room's actual walkable deck tiles are still unconfirmed - `$16`/
 `$17` are the leading candidates (a visually distinct strip breaking up the `$1b`/`$15`/`$19`
 wavy texture), but every direct path to them from the one tested savestate's spawn point
 crosses `$1b` first. Needs either a different savestate/approach angle, or a deliberate test
@@ -488,7 +490,7 @@ values read back implied a multi-room "teleport" that never actually happened on
 tentatively, an attack-targeting/monster-turn exchange state that temporarily repurposes
 the position variables for the monster's cell, not a distinct player-movement mechanic.
 
-## Lava - confirmed live: raw tile `$1b`
+## Lava - confirmed live: raw tile `$1b` is a bridge pillar standing in it
 
 The official English instruction booklet is explicit and slightly more specific than the
 StrategyWiki summary: "If you fall into it, your HP will be reduced to zero, and you will
@@ -507,10 +509,18 @@ Reproduced twice independently. This is a full HP wipe in a single step, not a g
 poison/combat tick (which deals 1-4 points per turn in every confirmed combat log so far) -
 matching the booklet's "reduced to zero" wording exactly rather than ordinary damage.
 
-The same room has two other raw values (`$15`, `$19`) sharing the identical wavy texture,
-very likely also Lava, plus a short, visually distinct double-tile strip (`$16`/`$17`) that
-looks like a safe crossing path (candidate **Bridge**) - see the terrain-ID table above for
-what's still open about those.
+**User-clarified what `$1b` actually depicts:** it's the bridge pillar/pier graphic - the
+support poking up out of the lava that a walkable bridge deck tile sits on top of, always
+directly below a deck tile rather than being part of the deck itself. Stepping where the
+pillar is (missing the deck) falls into the lava, which is exactly what the movement test
+above shows - both the "part of a bridge" and "confirmed lethal" readings are correct at
+once, describing different parts of the same structure.
+
+The same room has two other raw values (`$15`, `$19`) sharing the identical wavy texture;
+`$19` is still presumed to be the open lava surface itself, while `$15` is also
+user-reported as part of the bridge (role not yet pinned down individually). A short,
+visually distinct double-tile strip (`$16`/`$17`) looks like the actual safe walkable deck -
+see the terrain-ID table above for what's still open about those.
 
 ## Not located at all
 
