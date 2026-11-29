@@ -114,13 +114,22 @@ fastest way to contribute.
   either it's read through a path not yet located, or it's write-only in the traced code.
   Needs a live combat test on a class where it clearly differs from HP, to narrow down what
   it affects (if anything observable).
-- **A `$01`-type conflict**: a second creature sharing Crab's type byte (`$01`) but with
-  HP 8 instead of Crab's confirmed 5 turned up in two savestates. Needs a live combat test
-  (HP-decrease tracking, as used for Crab) to figure out whether it's a real variant or a
-  misread - and which stat class it uses (Crab's is `6`).
-- A possible **real Minotaur**: a third creature in a Crab/boulder savestate used class
-  `19` (HP `7`, distinct from both). Needs its own savestate to confirm type ID and
-  movement pattern.
+- ~~**A `$01`-type conflict**~~ — explained: the user confirmed type isn't a reliable
+  species indicator (Barokusu and Minotaur both turn up under multiple different type
+  bytes), so the HP-8 creature was just a different class reusing type `$01`, not a
+  stronger Crab variant. See [Monster System](Monster-System) "Type is not a reliable
+  species indicator".
+- ~~A possible **real Minotaur**~~ — confirmed: class `19` = Minotaur (user-reported from
+  the [Sprite Glossary](Sprite-Glossary)), seen under both type `$01` and type `$03`.
+- **Sprite glossary images for classes `4`/`5`/`18`/`19`/`22`**: now identified
+  (Barokusu/Skeleton ("Death")/Pester/Minotaur/fog-of-war eye-pair respectively - see
+  [Monster System](Monster-System)), but only `$01`/`$02`/`$03` (Crab/Barokusu/Tarantula)
+  have a *live, dynamic* confirmation (HP-decrease combat test). The rest are static/visual
+  identifications only - a combat test for each would raise confidence further.
+- **Why the collision-avoidance code treats class `18`/`19` occupants as non-blocking**: now
+  that both are confirmed real monsters (not decoration), the likely explanation is a
+  monster-AI movement-pathing allowance rather than "walkable prop" - not traced to its
+  actual callers yet. See [Monster System](Monster-System) "What's still open".
 
 ## Item system ([Item System](Item-System))
 

@@ -193,56 +193,60 @@ combat logs above exactly.
   perimeter of the room, never settling - matches "moves counterclockwise around room" far
   better than Minotaur's small 4-square loop. Seen consistently across two independent
   savestates.
-- **Monster type `$02` = stationary "boulder"-looking monster, not Minotaur.** HP `5`
-  (offset `$06`), matching stat **class `4`** (`[0, 1, 5, 4, 2, 3]`) byte-for-byte, and
-  confirmed to **never move**, even across 70+ player turns including several turns spent
-  standing directly adjacent to it. This rules out Minotaur (which StrategyWiki documents
-  as moving, just in a small loop). Both `5`-HP non-moving StrategyWiki entries are
-  candidates - **Barokusu** or **Bukirika** - and the round, dark, "mole"/"boulder"-like
-  look of the sprite leans towards one of those two rather than anything humanoid. Not yet
-  disambiguated between the two.
-- A third creature in the same savestate used **class `19`** (`[0, 1, 7, 4, 2, 3]`, HP `7`)
-  - a plausible candidate for the real, moving Minotaur (distinct HP from both Crab and the
-    boulder monster), but its type ID/movement weren't captured separately - needs a
-    dedicated savestate to confirm.
-- **Unresolved conflict - a second, distinct `$01`-type creature:** two further savestates
-  each contained an entry with offset `$01` = `1` (same type byte as Crab) but a completely
-  different stat block (`$06`=`8` HP instead of Crab's `5`, offset `$07`=`5` instead of `4`)
-  and no horizontal-only movement observed. Either this is a stronger per-floor variant that
-  still shares Crab's type ID, or offset `$01` doesn't cleanly mean "species" for every entry
-  the way the single confirmed Crab test suggested. Needs a real combat test (HP-decrease
-  tracking, same method used to confirm Crab) to resolve.
-- **Multi-tile ("big") monsters exist and use more OAM sprites.** A two-tile-wide,
-  visually two-headed monster (user-reported, matches a **Hydra** guess) was found rendered
-  via 4 OAM sprite entries instead of the usual 2 for small monsters. Its monster-array entry
-  had an unusual value at offset `$04` (`16`, vs. `0` on every small-monster entry seen so
-  far) - multi-tile monsters likely use a modified/extended struct layout that hasn't been
-  mapped yet. HP field didn't cleanly match any StrategyWiki entry, so the species guess
-  is unconfirmed.
-- **Non-monster entries in the same array, confirmed again:** several slots had wildly
-  different offset `$00` values (`19`, `22`) with no matching OAM sprite and zero movement
-  under any condition - these are not monsters at all, just other room objects reusing the
-  same 16-byte array slots. Purpose not identified. **Update:** traced the movement/monster-
-  collision-avoidance code (bank 0 `Call_000_3d8f`, bank 1 `$57bb`/`Call_001_57db`, found
-  while investigating a movement-blocking puzzle - see
-  [Dungeon Mechanics](Dungeon-Mechanics) "Movement collision, partially traced") and found
-  it explicitly special-cases these two class values when deciding whether an occupied
-  array slot blocks movement into its cell: **class `18`'s occupant never blocks** (always
-  treated as passable), and **class `19`'s occupant only blocks if struct offset `$05` is
-  nonzero** (passable when `$05==0`). This is strong, code-level confirmation that classes
-  `18`/`19` are non-monster "object" entries in this array specifically meant to be
-  walkable-through under some condition, rather than real monsters - though what each one
-  visually represents (trap, decoration, inert prop) still isn't identified.
+- **Class `4` = Barokusu** (rock-like, does not move at all - user-confirmed, from the
+  [Sprite Glossary](Sprite-Glossary) image). Seen under **both** type `$01` and type `$02` -
+  see "Type is not a reliable species indicator" below for what that implies.
+- **Class `19` = Minotaur**, and **class `18` = Pester (ペスター)**, the 2-tile-wide
+  monster - both user-confirmed from the glossary images. Class `19` was seen under both
+  type `$01` and type `$03`; this is the same multi-tile monster previously guessed as
+  "Hydra" (save_009) - that guess was wrong, it's Pester.
+- **Class `22` is not a distinct species at all** - it's the darkness/fog-of-war "glowing
+  eyes" placeholder sprite shown for *any* hidden monster (user-confirmed; see
+  [Dungeon Mechanics](Dungeon-Mechanics) "Darkness / torch visibility"), not a real monster
+  struct entry with its own identity. Resolves the "non-monster entry" mystery for this
+  specific class value from below.
+
+### Type is not a reliable species indicator - class is
+
+Barokusu (class `4`) was seen under both type `$01` and type `$02`; Minotaur (class `19`)
+was seen under both type `$01` and type `$03`. Since the same species clearly shows up under
+different type bytes, **type cannot be a straightforward species ID** the way the original
+Crab test suggested - it's more likely just a per-encounter/per-room tag from the quest's own
+placement data (consistent with "Type -> class resolution" above, which already found type
+and class are two independent fields from the same encounter descriptor, not one derived
+from the other). **Class is the far more reliable species axis.** This also resolves the
+earlier "unresolved conflict - a second, distinct `$01`-type creature" (an HP-8 variant under
+type `$01`, differing from Crab's HP-5): it was never a stronger Crab variant, just a
+different class entirely reusing the same type byte, exactly as seen here for Barokusu and
+Minotaur.
+
+- **Non-monster entries in the same array - update, partially retracted:** several slots had
+  wildly different offset `$00` (class) values (`19`, `22`) with no matching OAM sprite seen
+  *at the time*, leading to an earlier guess that they weren't real monsters at all. **Class
+  `19` is now confirmed to be a real monster (Minotaur)** - that part of the guess was wrong.
+  **Class `22` genuinely isn't a monster species** - it's the fog-of-war eye-pair
+  placeholder, confirmed above. The movement/monster-collision-avoidance code (bank 0
+  `Call_000_3d8f`, bank 1 `$57bb`/`Call_001_57db`, found while investigating a
+  movement-blocking puzzle - see [Dungeon Mechanics](Dungeon-Mechanics) "Movement collision,
+  partially traced") explicitly special-cases both class `18` (Pester) and class `19`
+  (Minotaur) occupants as never/conditionally blocking movement - now that both are known to
+  be real, visible monsters, that's more likely a monster-vs-monster AI pathing allowance
+  (e.g. letting a multi-tile monster's own segments or a specific movement type overlap
+  another monster) than evidence of being decorative props, but the exact reason still isn't
+  confirmed.
 
 ## What's still open
 
 - **What offset `$09` actually is**, given it's confirmed to not just duplicate current
   HP - needs a live combat test on a monster whose class record has `$09` clearly
   different from `$06`, to see if it's attack power, defense, or something else.
-- Whether `$02` (the stationary "boulder" monster) = Barokusu or Bukirika (both HP 5,
-  both non-moving) — need a clearer sprite reference or a savestate with both present.
-- The `$01`-type HP-8 variant vs. the confirmed HP-5 Crab — needs a live combat test
-  (Crab's confirmed class is `6`, HP `5` - the HP-8 variant should be a different class;
-  check which one at spawn time).
+- **Why the collision-avoidance code exempts class `18`/`19` occupants from blocking
+  movement**, now that both are confirmed real monsters rather than decoration - needs
+  tracing the actual callers of `Call_000_3d8f` to see whether it's player-movement or
+  monster-AI-movement context.
+- ~~The `$01`-type HP-8 variant vs. the confirmed HP-5 Crab~~ — explained: type isn't a
+  species indicator (see above), so this was just a different class under the same type
+  byte, not a Crab variant. Which specific class it was still isn't pinned down, but the
+  "is this a stronger Crab" framing no longer applies.
 
 See [Open Questions](Open-Questions) for what kind of savestate would help close these gaps.
