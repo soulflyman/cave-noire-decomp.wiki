@@ -9,8 +9,11 @@ breakpoint hooks (`pyboy.hook_register`) on `combat2.state`, the actual sequence
 1. Walk up to stand adjacent to one or more monsters.
 2. Press the direction toward the monster you want to target — this doesn't move you (you're
    already adjacent) or attack yet, it **selects** that monster. The selection is shown as
-   blinking corner markers on the monster's tile. If multiple monsters are adjacent, pressing
-   a different direction re-selects a different one.
+   blinking corner markers on the monster's tile - the actual sprite behind this (VRAM
+   OBJ tiles `$2c`/`$2e`, one corner graphic reused 4x via sprite flip, alternating between
+   the two tile IDs for the blink) is isolated in the [Sprite Glossary](Sprite-Glossary)
+   "UI overlay / cursor sprites". If multiple monsters are adjacent, pressing a different
+   direction re-selects a different one.
 3. Press **A** to actually execute the attack on the currently-selected target.
 
 So targeting takes a direction press *and* a separate A press — simply walking into a

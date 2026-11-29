@@ -65,12 +65,20 @@ Animated (2-frame GIF, 16 ticks apart) where the blink-toggle struct field (offs
 |---|---|---|---|---|---|---|
 | ![](assets/sprites/monsters/type01_class4.gif) | `$01` | `4` | 2 sprite(s): $ba/attr $20; $b8/attr $20 | Barokusu (rock-like, does not move at all) | Confirmed (user-reported) - same class as $02/4 above, different type byte: species tracks with class, not type | `scratch/states/autowalker/terrain_id_0e_0018.state` |
 | ![](assets/sprites/monsters/type01_class5.gif) | `$01` | `5` | 2 sprite(s): $b4/attr $00; $b6/attr $00 | Skeleton with sickle ("Death") | Confirmed (user-reported) | `scratch/states/save_007.state` |
-| ![](assets/sprites/monsters/type01_class6.gif) | `$01` | `6` | 4 sprite(s): $2c/attr $40; $2c/attr $60; $b0/attr $00; $b2/attr $00 | Crab, fully visible - but this capture is mid combat-target-selection, so a blinking corner-marker overlay sprite is layered on top of the crab in the animation (the crab itself doesn't move/blink here - that's the selector, not its own idle animation) | Confirmed | `scratch/states/after_fight.state` |
+| ![](assets/sprites/monsters/type01_class6.gif) | `$01` | `6` | 4 sprite(s): $2c/attr $40; $2c/attr $60; $b0/attr $00; $b2/attr $00 | Crab, fully visible - but this capture is mid combat-target-selection, so a blinking corner-marker overlay sprite is layered on top of the crab in the animation (the crab itself doesn't move/blink here - that's the selector, not its own idle animation - see "UI overlay / cursor sprites" below for that sprite in isolation) | Confirmed | `scratch/states/after_fight.state` |
 | ![](assets/sprites/monsters/type01_class19.gif) | `$01` | `19` | 2 sprite(s): $b2/attr $20; $b0/attr $20 | Minotaur | Confirmed (user-reported) | `scratch/states/save_003.state` |
 | ![](assets/sprites/monsters/type01_class22.gif) | `$01` | `22` | 2 sprite(s): $8c/attr $10; $8c/attr $30 | Not a distinct species - the darkness/fog-of-war "glowing eyes" placeholder sprite shown for any hidden monster (see [Dungeon Mechanics](Dungeon-Mechanics) "Darkness / torch visibility") | Confirmed (user-reported) - resolves the old 'non-monster entry' mystery for class 22 | `scratch/states/save_007.state` |
 | ![](assets/sprites/monsters/type03_class3.gif) | `$03` | `3` | 2 sprite(s): $f2/attr $20; $f0/attr $20 | Tarantula | Confirmed | `scratch/states/save_004.state` |
 | ![](assets/sprites/monsters/type03_class18.gif) | `$03` | `18` | 2 sprite(s): $b0/attr $00; $b2/attr $00 | Pester (ペスター) - the 2-tile-wide monster | Confirmed (user-reported) | `scratch/states/save_009.state` |
 | ![](assets/sprites/monsters/type03_class19.gif) | `$03` | `19` | 2 sprite(s): $b2/attr $20; $b0/attr $20 | Minotaur | Confirmed (user-reported) - same class as $01/19, different type | `scratch/states/save_004.state` |
+
+## UI overlay / cursor sprites
+
+Rendered straight from VRAM OBJ tile data (not a screenshot crop), so these show the graphic in isolation with no monster/background layered behind it - see `render_ui_overlay` in `tools/sprite_atlas.py`. Found while investigating the Crab capture above.
+
+| Image | VRAM tile(s) | Description | Confidence | Source |
+|---|---|---|---|---|
+| ![](assets/sprites/ui/target_selector_corner.gif) | `$2c, $2e` | Combat/chest target-selection box - one corner tile, reused 4x via X/Y sprite flip to form the full bracket box drawn around a selected monster or chest. **Animated**: the "blink" isn't a visibility toggle, it's a genuine 2-frame animation alternating between tiles `$2c` (thinner bracket) and `$2e` (thicker bracket), confirmed by dumping OAM at two different tick counts against the same savestate. See [Combat System](Combat-System) and [Dungeon Mechanics](Dungeon-Mechanics) chest-flow for the already-documented "blinking corner markers" mechanic this is the actual graphic for | Confirmed (user-reported + VRAM tile dump) | `scratch/states/after_fight.state` |
 
 ## Menu sprites, fonts, misc
 
