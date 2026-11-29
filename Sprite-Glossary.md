@@ -69,7 +69,7 @@ Animated (2-frame GIF, 16 ticks apart) where the blink-toggle struct field (offs
 | ![](assets/sprites/monsters/type01_class19.gif) | `$01` | `19` | 2 sprite(s): $b2/attr $20; $b0/attr $20 | Minotaur | Confirmed (user-reported) | `scratch/states/save_003.state` |
 | ![](assets/sprites/monsters/type01_class22.gif) | `$01` | `22` | 2 sprite(s): $8c/attr $10; $8c/attr $30 | Not a distinct species - the darkness/fog-of-war "glowing eyes" placeholder sprite shown for any hidden monster (see [Dungeon Mechanics](Dungeon-Mechanics) "Darkness / torch visibility") | Confirmed (user-reported) - resolves the old 'non-monster entry' mystery for class 22 | `scratch/states/save_007.state` |
 | ![](assets/sprites/monsters/type03_class3.gif) | `$03` | `3` | 2 sprite(s): $f2/attr $20; $f0/attr $20 | Tarantula | Confirmed | `scratch/states/save_004.state` |
-| ![](assets/sprites/monsters/type03_class18.gif) | `$03` | `18` | 2 sprite(s): $b0/attr $00; $b2/attr $00 | Pester (ペスター) - the 2-tile-wide monster | Confirmed (user-reported) | `scratch/states/save_009.state` |
+| ![](assets/sprites/monsters/type03_class18.gif) | `$03` | `18` | 4 sprite(s): $b0/attr $00; $b2/attr $00; $b4/attr $00; $b6/attr $00 | Pester (ペスター) - the 2-tile-wide monster | Confirmed (user-reported) | `scratch/states/save_009.state` |
 | ![](assets/sprites/monsters/type03_class19.gif) | `$03` | `19` | 2 sprite(s): $b2/attr $20; $b0/attr $20 | Minotaur | Confirmed (user-reported) - same class as $01/19, different type | `scratch/states/save_004.state` |
 
 ## UI overlay / cursor sprites

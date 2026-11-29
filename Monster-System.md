@@ -90,6 +90,18 @@ value, not evidence of a different struct layout - the 16-byte struct is the sam
 every class. Whatever offset `$04` is "supposed to be" at rest clearly isn't always `0`;
 it still gets XOR'd with offset `$05` for the blink animation on top of that base value.
 
+**How the extra width is actually rendered, confirmed:** a "big" monster's 4 OAM sprites
+always occupy its recorded `(row, col)` *and* the column directly to its right - the
+monster-array struct only ever stores one `(row, col)`, not a width. Checked pixel-for-pixel
+whether the right half is just the left half mirrored (a cheap, common sprite-reuse trick):
+**it isn't** - every one of Pester's 4 tiles (`$b0`, `$b2`, `$b4`, `$b6`) has genuinely
+different raw pixel data, not a flipped duplicate of another tile in the set. Pester's
+left/right symmetry (see [Sprite Glossary](Sprite-Glossary)) is purely an art-design choice,
+not an engine-level mirroring mechanism. (This offset-`$04`-nonzero flag is also what
+`tools/sprite_atlas.py` now uses to decide whether to look one extra column over when
+cropping a monster's sprites for the glossary - fixes an earlier version that only grabbed
+Pester's left half.)
+
 ## A per-class "size/weight tier" byte at `$7915` (bank 1)
 
 A 32-entry table at bank 1 `$7915`, indexed directly by class (not type), decoded from the
