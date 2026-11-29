@@ -67,6 +67,19 @@ fastest way to contribute.
 - **`$0f`, `$11`, `$24`**: resolved as harmless walkable floor/decoration variants (no
   effect observed stepping onto any of them) - no longer open, see
   [Dungeon Mechanics](Dungeon-Mechanics) terrain-ID table.
+- **A second autowalker.py run turned up a new candidate decorative room**: raw terrain
+  `$12`/`$13`/`$14` form a symmetric pattern (a vertical line of `$13` down two columns, `$12`
+  at the top, `$14` at the bottom) around a room already containing the confirmed stairs
+  tile (`$10`) and several inner-corner-wall "pillar" pairs - possibly a themed
+  shrine/altar room, not investigated further. See `scratch/states/autowalker/
+  terrain_id_12_0002.state` (same room also has `terrain_id_13_0003.state`/
+  `terrain_id_14_0004.state`).
+- **Candidate secret-passage transition tile `$25`**: seen once with `$c125=23` (the
+  confirmed secret-passage dispatch state) active and a "?" bubble visible on screen -
+  plausibly the wall tile's appearance *during* the countdown, before it becomes the
+  already-confirmed `$24` once the passage fully opens. Not confirmed by watching one
+  specific tile transition from `$25` to `$24` over time. See
+  [Dungeon Mechanics](Dungeon-Mechanics) terrain-ID table.
 - **A possible "fake hole" / invisible walkable tile**: the official booklet warns "What at
   first sight looks like a hole, may actually be an 'invisible tile' that can be walked
   upon. If a Centipede or Tarantula walks above the hole, it could be an invisible tile."
