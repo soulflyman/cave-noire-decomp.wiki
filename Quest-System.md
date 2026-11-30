@@ -32,7 +32,9 @@ a monster in combat (its HP struct field dropping to `0`, per [Monster System](M
 incremented `$c16a` from `0` to `1` on the very next frame the slot was cleared, and the HUD
 "0/3" readout updated to "1/3" in lockstep. Previously this address pair was only confirmed
 from static savestate snapshots (e.g. `3`/`3` already complete) - this is the first time the
-actual increment was watched happen live.
+actual increment was watched happen live. Followed the same run all the way to `3`/`3`
+(third kill) and watched the dungeon exit door (raw tile `$11`) appear live in the same
+instant - see [Dungeon Mechanics](Dungeon-Mechanics) "Dungeon exit" for that confirmation.
 
 ## Per-level target values (ROM bank 2)
 

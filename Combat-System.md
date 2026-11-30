@@ -95,6 +95,24 @@ live at **12 damage** in one hit (vs. the 1-4 range above), one-shotting a 6 HP 
 See [Item System](Item-System) `$03` for the full targeting mechanism (own free-moving
 cursor, not the adjacent-select combat uses).
 
+**Melee damage can also spike much higher than the earlier 1-4 sample suggested once
+equipment is in play**: with a Sword +1 equipped (effective attack `5`, see
+[Item System](Item-System) `$18`), one plain melee hit dealt **7 damage**, one-shotting a
+fresh 7 HP Minotaur (gearboy-mcp session). Consistent with the formula being genuinely
+attack-vs-defense-sensitive rather than a small fixed range - the +1 from the sword was
+enough to roughly double the damage ceiling seen so far against this particular monster's
+defense.
+
+**A monster adjacent during a `$c100`-level transient state (not just the item-menu case
+above) can land a lethal free hit.** Confirmed live: after a quest was already fully
+complete (3/3), a Crab adjacent to the player during a `$c100=2` transient (entered via a
+wall-bump clear, see [Dungeon Mechanics](Dungeon-Mechanics) "`$c125=0`") dropped HP from 2
+straight to 0, triggering a normal Game Over - the HP-reaches-0 trigger itself is the
+already-documented one in
+[Player Death and Game Over](Player-Death-and-Game-Over), nothing new there, but it
+confirms these adjacency-based free hits are a real death risk, not just chip damage, at
+low HP.
+
 ## There is no dedicated RNG function
 
 Cave Noire doesn't have a classic random number generator (no LFSR, no `rDIV` read anywhere

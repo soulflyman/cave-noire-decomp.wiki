@@ -457,18 +457,23 @@ class read as a plain `$80`-with-bit-7-set value indistinguishable from an ordin
 suggesting the exit may be a hardcoded coordinate check rather than a tile-class entry like
 stairs/chests/warps.
 
-**Raw tile `$11` identified as the door, from a different angle:** user-reported, and
-independently corroborated against an `autowalker.py`-found savestate
-(`terrain_id_11_0036.state`) that happened to contain a plain (bit-7-clear) `$11` cell -
-checking that savestate's quest progress found `$c16a=3`/`$c16b=3` (Monster quest, 3/3
-already killed), exactly the condition the manual says makes the door appear. This conflicts
-with the bit-7-set reading from the test above; the most likely explanation is that the
-earlier test sampled a cell one tile off from the real door (an easy mistake this project
-has hit before, e.g. the `$23` investigation) and read an adjacent item/chest overlay byte
-instead of the door's own plain terrain value. Not re-tested live to confirm which reading
-is right at the *exact* same coordinate the player presses A on, but `$11` matching both the
-user's direct observation and the independent quest-progress cross-check makes it the
-stronger candidate.
+~~**Raw tile `$11` identified as the door, from a different angle**~~ — the bit-7 vs. plain
+ambiguity is now resolved. User-reported, and independently corroborated against an
+`autowalker.py`-found savestate (`terrain_id_11_0036.state`) that happened to contain a
+plain (bit-7-clear) `$11` cell - checking that savestate's quest progress found
+`$c16a=3`/`$c16b=3` (Monster quest, 3/3 already killed), exactly the condition the manual
+says makes the door appear. This conflicted with the bit-7-set reading from the test above,
+suspected to be an off-by-one-tile sampling mistake.
+
+**Confirmed definitively in a later gearboy-mcp session**: watched a fresh `$11` cell
+appear live, at the exact moment `$c16a` ticked from `2` to `3` (killing the quest's third
+monster) - it rendered right next to the floor's stairs tile, in a cell that read `$00`
+(plain open floor) the entire time beforehand. Read directly via `tools/gearboy_live.py`
+(which decodes the raw room-grid byte the same way the game does, bit 7 and all): the new
+cell was a **plain, bit-7-clear `$11`** - not an item/chest overlay. So the door is a
+straightforward terrain-ID swap written into the room's tile grid the instant the quest
+objective is met, not a hardcoded coordinate check after all - the earlier "$80-with-bit-7"
+reading really was a one-tile sampling error, exactly as suspected.
 
 ## A second, separate per-floor "bonus feature" roll (structure found, purpose unconfirmed)
 
