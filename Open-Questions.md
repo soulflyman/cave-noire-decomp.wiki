@@ -131,8 +131,17 @@ fastest way to contribute.
   tried advanced past it), and reconciling this against an earlier, differently-sourced
   test that read a bit-7-set (item-overlay-class) byte at the exit instead of a plain
   terrain byte - see [Dungeon Mechanics](Dungeon-Mechanics) "Dungeon exit" for both.
-- **Fairy Cage**: not investigated at all. Needs a savestate in a Fairy quest with a visible
-  cage and the key item in inventory.
+- ~~**Fairy Cage**~~ — confirmed live end-to-end (gearboy-mcp session, quest 4/level 1, user
+  walked through the exact sequence beforehand): stand adjacent to the cage (raw tile `$22`),
+  open the item menu, select Kagi (`$14`) and confirm - enters a cursor/effect state
+  (`$c125=21`, the same generic state Fire uses) that **takes a real while to resolve**: the
+  fairy sprite visibly flies across the screen and off it before control returns, roughly
+  4-5 real-time seconds, not an instant transition - trying to act before it finishes just
+  gets ignored (confirmed: repeated A presses and direction presses during the flight did
+  nothing). Kagi is consumed on use (one key per cage, confirmed - needs a fresh key for the
+  next cage). The quest progress counter (`$c16f`) incremented from `0` to `1` the instant
+  the animation finished, and the exit door (`$11`) appeared in the same frame - same
+  "door spawns on objective met" mechanic as the Monster quest, not Fairy-specific.
 - **Ganseki item effect** (fill hole/rock barrier): the official instruction booklet
   confirms this behavior in text ("When placed on top of a hole or lava, it creates a tile.
   When placed on a tile, it creates an obstacle.") but it's not yet matched to a specific

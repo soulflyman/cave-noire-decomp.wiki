@@ -424,6 +424,22 @@ monster that was in the newly-lit area was **still** rendered only as the eye-pa
 afterwards - so the "reveal nearby tiles" system (room geometry) and the "reveal a monster's
 real sprite" system are independent; Akari only affects the former.
 
+## Fairy Cage, confirmed live end to end
+
+Raw terrain tile `$22`, already statically linked to Kagi's "scan 4 adjacent tiles for
+class `$22`" item effect (see [Item System](Item-System) `$14`). Fully confirmed live in a
+gearboy-mcp session (quest 4/Fairy, level 1), walking through the sequence described by a
+user familiar with the game: stand on a tile adjacent to the cage, open the item menu,
+select Kagi, confirm. This enters `$c125=21` - the same generic "targeted effect" state
+Fire (`$03`) uses - and the fairy sprite visibly flies out and off-screen before control
+returns to the player, taking a genuine several-second real-time animation (not instant;
+repeated inputs during it were simply ignored until it finished). Kagi is consumed on use -
+one key opens exactly one cage, confirmed by its inventory slot being empty afterward; a
+fresh key is needed for any further cage. The moment the animation ends, the quest progress
+counter for Fairy (`$c16f`) increments and the dungeon exit door (`$11`) appears
+simultaneously - same door-spawn mechanic as [Dungeon exit](#dungeon-exit-door) below,
+confirming it's generic to "quest objective met," not specific to the Monster quest type.
+
 ## Dungeon exit ("Door")
 
 Confirmed live on a savestate standing next to the exit tile (visually a distinct icon,
@@ -437,7 +453,13 @@ and finally a results screen:
 > コナミ タロウ は、3 ひきモンスターをたおしました。おめでとう!!
 > ("Konami Tarou defeated 3 monsters. Congratulations!!")
 
-followed by a looping list of the individual kills, each showing a monster icon, a running
+**The summary text is quest-type-specific**, confirmed with a Fairy-quest completion in a
+different session: コナミ タロウ は、フェアリーを 1ぴきたすけました。おめでとう!!
+("Konami Tarou rescued 1 fairy. Congratulations!!") - same template, different
+objective/count substituted in, and (since there's nothing to list) it skips straight to
+the Level-cleared screen below instead of looping a kill list.
+
+For the Monster quest specifically, this is followed by a looping list of the individual kills, each showing a monster icon, a running
 kill index, its name, and a weight/height stat line, e.g. `1 ミノタウルス 180kg 2.7m`
 (Minotaurus) and `2 タランチュラ 94kg 2.4m` (Tarantula) - the same named monster can show
 slightly different weight/height between individual kills (`180kg/2.7m` vs `184kg/2.9m` for
@@ -446,10 +468,14 @@ two different Minotaurus kills), suggesting each monster instance gets small ran
 monster type IDs by name in the future, but wasn't cross-referenced against the struct data
 in this session.
 
-The screen loops this list indefinitely - across a 3000-tick (~50 second) idle run and
-several button combinations (A, B, Start, Select, held A), nothing dismissed it back to the
-guild menu, so the exact "continue" input (or whether it's timed and our sampling just
-missed a narrow window) is still unconfirmed.
+~~The screen loops this list indefinitely~~ - **resolved** (gearboy-mcp session, Fairy
+quest this time, so no per-kill list to loop through, just the summary line): a single
+**A** press does dismiss it after all - it advances to a second screen, "コナミ タロウ
+は、レベル1 をクリアしました。" ("Konami Tarou cleared Level 1"), with a **つづける**
+(Continue) / **おわる** (End) choice. Pressing A again (on the default-highlighted つづける)
+returns straight to the Guild menu. Earlier attempts in a different session apparently
+pressed A too early/inconsistently to catch this transition, or got stuck re-triggering the
+first screen's own fade-in; not re-tested here whether おわる behaves differently.
 
 The exact tile class/trigger condition for *approaching* the exit (as opposed to the `$c100`
 state transition once A is pressed) wasn't isolated in **this** test - the resolved tile
