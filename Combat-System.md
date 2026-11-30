@@ -52,6 +52,21 @@ the monster's HP struct field (offset `$06`) dropping by the expected damage in 
 step. Still open: how the game transitions *into* `$c125=6` in the first place (presumably
 automatic on detecting an adjacent monster/item after a movement step — not yet traced).
 
+**Partial answer (live gearboy-mcp session):** observed `$c125` flip straight to `6` as the
+*direct result of a movement attempt* whose destination cell was monster-occupied - the
+move didn't commit (player stayed put) but target-selection opened immediately in the same
+input, already aiming at that monster. So the trigger isn't a separate post-move adjacency
+scan; it looks like the same occupancy check that blocks the move (see
+[Dungeon Mechanics](Dungeon-Mechanics) "Movement collision, partially traced") also opens
+targeting when the blocking occupant is a monster, in one step. Not yet confirmed from the
+disassembly, but consistent with every observation so far.
+
+**A monster gets a free attack if a menu is opened while adjacent to it.** Confirmed live:
+opening the Camp/item-use menu while standing next to a live monster (HP 7/10 going in)
+cost 3 HP by the time the menu closed, with no attack animation or combat state visible -
+the adjacent monster's turn still resolves while the player is menu-bound. Don't assume
+menus are a free, consequence-free pause if something is standing next to you.
+
 - **Monster → player** damage is a deterministic per-monster-type table lookup
   (`Call_001_518a`-style lookups), not a random roll.
 - **Player → monster** damage (`Call_001_5c47`/`Call_001_5c75`, bank 1) is the same kind of
@@ -74,6 +89,11 @@ direction/facing-derived factor (`$c539 and $1f`), with a minimum damage of 1 if
 `attack × 2 ≤ defense`. Observed damage values across two test fights: 2, 2, 3, 4, 1, 2 —
 confirming this is a real formula, not the fixed "always exactly 2" that an earlier,
 smaller sample had suggested.
+
+**Fire (`$03`) is a separate, much higher-damage source outside this formula** - confirmed
+live at **12 damage** in one hit (vs. the 1-4 range above), one-shotting a 6 HP Tarantula.
+See [Item System](Item-System) `$03` for the full targeting mechanism (own free-moving
+cursor, not the adjacent-select combat uses).
 
 ## There is no dedicated RNG function
 
@@ -104,6 +124,8 @@ adjacent), and this pseudo-random counter only determines *whether/where it move
 its uses are in the item-effect dispatcher:
 
 1. **Healing**: `new HP = min(current HP + Lucky, max HP)` for one potion-like item effect.
+   Reconfirmed live (gearboy-mcp session): `wPlayerLucky=4`, used Kaifuku (`$01`) at 3 HP,
+   result exactly 7 HP (`3+4`, below the 10 HP max so the clamp didn't engage).
 2. **A second item type**: heals by `Lucky + 1`.
 3. **Random event timer** (`$c515`): for most item effects, `$c515` is set from the LCG
    pseudo-random source (`$c011`/`$c012`, `state = state×9 + $0929 mod $11d7`), with the

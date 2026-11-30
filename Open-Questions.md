@@ -48,8 +48,9 @@ fastest way to contribute.
   monster's attack-targeting state corrupted the position reading mid-test (see
   [Dungeon Mechanics](Dungeon-Mechanics) "`$c125` movement-substates", state `22`). Needs a
   retest in a room with no monster nearby.
-- **`$20`**: movement test inconclusive - the test savestate's player was at 1 HP with an
-  active threat and died before reaching the tile. Needs a healthier savestate.
+- ~~**`$20`**~~ — confirmed live (gearboy-mcp session, full HP): it's the **Warp** tile.
+  Standing on it and pressing A reproduced the already-documented warp mechanic exactly
+  (`$c500` 1→2, same floor) - see [Dungeon Mechanics](Dungeon-Mechanics) "Warp".
 - ~~**`$23`**~~ — the secret-passage hypothesis is ruled out directly: `$c20f` (the
   per-room secret-passage bitmask) reads `0` for this room, meaning there's nothing for
   that mechanism to reveal here. The movement block found while approaching it turned out
@@ -64,6 +65,10 @@ fastest way to contribute.
   [Monster System](Monster-System)), but neither explains this specific block - no monster
   was present at the blocking cell and it's well inside the 8x10 bounds. **Still open:**
   the actual generic terrain-solid check, if one exists as a separate routine at all.
+  Reproduced twice more in a later gearboy-mcp session (different rooms, both times a raw
+  `$09` cell blocking movement into another raw `$09` cell with no monster at the blocked
+  destination) - see [Dungeon Mechanics](Dungeon-Mechanics) "Movement collision, partially
+  traced" for both cases. Still no code-level explanation.
 - **`$0f`, `$11`, `$24`**: resolved as harmless walkable floor/decoration variants (no
   effect observed stepping onto any of them) - no longer open, see
   [Dungeon Mechanics](Dungeon-Mechanics) terrain-ID table.
@@ -80,6 +85,38 @@ fastest way to contribute.
   `$25`'s real meaning is back to unidentified, and now so is why state 23 was entered
   there at all with a "?" bubble showing but nothing to reveal. See
   [Dungeon Mechanics](Dungeon-Mechanics) terrain-ID table.
+- **A room with an archway/door-like decorative structure also has a raw tile with bit 7
+  set and the low 7 bits all zero** (seen in a gearboy-mcp session's warp-destination room,
+  one cell left of the archway's visual center): approaching it opens combat/pickup
+  target-selection (`$c125=6`, the same adjacency-based trigger documented in
+  [Combat System](Combat-System)) exactly like a monster or a real chest would, but
+  confirming the "pickup" produced no item, no inventory change, and no visible effect.
+  Possibly a non-functional placeholder byte (item type `0` doesn't correspond to anything
+  in the confirmed item-type table), or the decoration's hit-test deliberately triggers the
+  targeting UI without a real payload. Not matched to the door/exit mechanism either (no
+  `$c100=12` transition observed). **Narrowed down further:** `$c523`/`$c524` (the combat
+  participant staging bytes, see [Combat System](Combat-System)) read `3`/`0` right after
+  selecting it - `$c524<2` means the game's own logic considers this "nothing valid
+  selected", i.e. entering `$c125=6` here is real but the cell fails whatever check
+  `Call_000_3c4f_TrySelectDirection` uses to actually confirm a target, which is why A does
+  nothing. Needs a savestate with this exact room, and a trace of
+  what `Call_000_35ef`/the pickup path actually do with item type `0`.
+- ~~**Fire (`$03`)'s effect**~~ — fully confirmed live (gearboy-mcp session). Input model
+  (user-clarified, then verified): select Fire in the item menu (use → pick Fire → A to
+  confirm) drops straight back to the dungeon view with a **free-moving targeting cursor**
+  active (`$c125=8`, previously unidentified in the dispatcher table above - not `21` as
+  earlier guessed), steered independently of the player with the d-pad and confirmed with a
+  second A. The cursor renders as the same 4-sprite corner-bracket box (VRAM tile `44`/`46`,
+  i.e. `$2c`/`$2e`, see [Sprite Glossary](Sprite-Glossary) "UI overlay / cursor sprites")
+  used for combat/chest targeting - confirmed via OAM, tracking the d-pad one cell per
+  press, independent of player position. Landed cleanly on a Tarantula (class `3`) once the
+  cursor's OAM position was checked for an exact row/col match against the monster's struct
+  position before confirming: **12 damage** in one hit (vs. melee's observed 1-4 range),
+  killing it outright from 6 HP. Quest-kill counter (`$c16a`) incremented the same as a
+  melee kill, after the death animation finished (~1-2 seconds later, not instant). So Fire
+  is a real, high-damage single-target spell with its own manually-aimed cursor, not an
+  environmental/tile effect - the two earlier null-effect tests were simply cursor
+  misalignment, not a different mechanism.
 - **A possible "fake hole" / invisible walkable tile**: the official booklet warns "What at
   first sight looks like a hole, may actually be an 'invisible tile' that can be walked
   upon. If a Centipede or Tarantula walks above the hole, it could be an invisible tile."
@@ -168,15 +205,22 @@ fastest way to contribute.
   [Dungeon Mechanics](Dungeon-Mechanics) for the likely actual candidates).
 - **Raw tile `$22`**: statically deduced to be the Fairy Cage (item `$14`/Kagi's effect
   code scans for it) - needs a Fairy-quest savestate with a visible cage to confirm.
-- **Sword/shield bonus actually applied in combat**: the bonus tables themselves are
-  confirmed from ROM bytes, but applying one and then fighting with it hasn't been tested
-  live. Needs a savestate with a sword or shield in inventory, followed by a combat test.
+- ~~**Sword/shield bonus actually applied in combat**~~ — confirmed live (gearboy-mcp
+  session): picking up Mahou no Ken (`$18`, Sword +1) auto-equipped it (no separate equip
+  step observed) and immediately set attack bonus byte `$c12d=1`, with effective attack
+  `$c129` reading `5` = base `wPlayerAttack` (`4`) + `1`, matching the character sheet's
+  displayed ATK going from 4 to 5. A full combat-damage comparison (with vs. without the
+  sword) wasn't run this session, but the bonus byte chain itself is now live-verified end
+  to end from pickup to the effective-stat calculation in
+  [Combat System](Combat-System) "The damage formula".
 
 ## Loose ends
 
-- **Stairs missing in the Monster-quest test room (quest 1, level 1)**: fully mapped, no
-  stairs found anywhere in the room. Unclear if that's specific to this room or general for
-  this quest type/level. Needs a savestate of quest 1 at a higher level to compare.
+- ~~**Stairs missing in the Monster-quest test room (quest 1, level 1)**~~ — explained by a
+  second, independent playthrough (gearboy-mcp session): the room has no stairs because its
+  floor-transition tile is a **Warp** (`$20`) instead, in the exact grid position a stairs
+  tile occupies in the equivalent room template one floor up. Still open whether this is
+  specific to quest 1/level 1 or a more general "some rooms warp instead of stairs" pattern.
 - **Secret passages in the same test room**: searched, not found — possibly the same
   room-specific anomaly. Worth retrying in a different dungeon/quest type.
 - ~~**Ambiguous labels in `bank_002.asm`** (`jr_002_6e0d`, `jr_002_6e39`)~~ — resolved

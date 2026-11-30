@@ -90,6 +90,23 @@ distinct, separately-dark room with its own warp tile - while the floor number (
 stayed the same throughout. Matches the description exactly: warps always stay on the same
 floor but move between rooms.
 
+**Warp landing tiles are themselves warp tiles.** Incidental finding (gearboy-mcp session):
+after warping room 1→2, the player lands standing exactly on a raw `$20` cell in room 2
+(not next to one) - pressing A again immediately warped straight back to room 1, same
+coordinates as the original departure point. Consistent with the mechanism always just
+flipping between `$c427`/`$c428` regardless of which cell within the linked pair you're
+standing on, but worth flagging explicitly: every warp arrival point doubles as a return
+trip one A press away - easy to trigger by accident while probing the arrival room.
+
+**The raw terrain byte for a warp tile is `$20`** - independently reproduced in a live
+gearboy-mcp session (quest 1/level 1, floor B2F): the room's only "exit" was a raw `$20`
+cell sitting at the position a stairs tile (`$10`) would normally occupy in the same room
+template seen on floor B1F. Standing on it and pressing A triggered exactly this warp path
+(`$c500` 1→2, position (5,7)→(6,8), `$c104` unchanged at 2) - resolving the long-open
+"what is raw tile `$20`" question from [Open Questions](Open-Questions) and also the
+"quest 1/level 1 room has no stairs" mystery: this room's floor-transition point is a warp,
+not a staircase.
+
 ## Floor warning icons
 
 The StrategyWiki describes three floor-hazard indicators that appear above the player:
@@ -204,7 +221,7 @@ points away from the room, towards the top-left).
 | `$19` | Lava field (same texture as `$1b`) | Plausible, untested individually |
 | `$17` | Visually distinct double-tile strip breaking up the `$15`/`$19`/`$1b` wavy texture - candidate **Bridge** deck (manual: "you can walk across it normally") | Unconfirmed - every direct approach path from the one tested savestate's spawn point crosses the lethal `$1b` first, so this couldn't be reached without dying; needs a different savestate/approach angle |
 | `$18`, `$1e` | A paired column/pillar decoration (`$18` cap, `$1e` body) seen forming two vertical architectural strips in an `autowalker.py`-found room | Test inconclusive - an adjacent monster's attack-targeting state (`$c125=22`, see below) corrupted the player-position reading mid-test; needs a retest without a monster nearby |
-| `$20` | Seen at a room border | Test inconclusive - the test savestate's player was already at 1 HP with an active threat nearby and died before reaching the tile; needs a healthier savestate |
+| `$20` | **Warp tile** - see "Warp" below for the live confirmation (raw byte, not just the resolved tile-class `$0b`) | Confirmed live |
 | `$23` | Sits inside a small alcove, approached by walking across several `$09`-valued cells before bumping into a wall (`$c125=7`) one cell short of it | Secret-passage mechanism ruled out directly (`$c20f=0` for this room - nothing to discover) - see the collision caveat right below the table for why this block is actually more interesting than `$23` itself |
 
 **A naming-space note on `$08`:** don't confuse this raw terrain byte (plain east wall, per
@@ -300,6 +317,23 @@ genuinely opened.
 **What actually happens**, found via direct behavioral A/B testing plus a full trace of the
 real code path: walking into a genuine solid wall (tested: north) blocks the player forever
 (`$c125` state `7`, "bump" state, never resolves no matter how long you hold the direction).
+**Correction/addition (live gearboy-mcp session):** "never resolves" only applies to
+further *directional* input - the state does clear, instantly, on the next **A or B**
+press (confirmed live: `$c125` dropped from `7` back to `1` the moment B was pressed, with
+no movement having occurred). So the bump state isn't a true softlock, it just stops
+listening to the d-pad until a button-type press clears it - worth knowing before assuming a
+stuck session needs a reset.
+
+**Two more live reproductions of the unexplained generic block** (see "Movement collision,
+partially traced" below for why this is still an open mystery, not just monster-occupancy):
+both in quest 1/level 1 rooms with the pillar-cage layout (rows 1-2/5-6 open chambers, rows
+3-4 a dividing wall with a 2-cell gap), a step from one specific interior cell to the
+cardinal-adjacent one produced the `$c125=7` bump even though both cells read raw `$09` and
+neither was monster-occupied at the blocked destination (checked against the live `$c5c0`
+array both times). Walking into the gap itself (one cell further/around) worked fine. Same
+shape as the original `$23` case: a real, reproducible block with no terrain-byte or
+monster-occupancy explanation yet.
+
 Walking into the described secret passage (south) instead puts the player into `$c125` state
 `23` for a fixed ~64-tick delay, after which the wall is simply gone and the player walks
 straight through - this is the "open it by just walking into it" behavior described from
@@ -480,6 +514,23 @@ screenshot:
 | `2` | Item-screen popup (`つかう`/`すてる`/`やめる` - use/toss/cancel) | Item-use menu open |
 | `5` | "どくけし をひろった。" ("Picked up Dokukeshi.") | Item-pickup confirmation popup |
 | `14` | Character sheet (name, HP, こうげき/ラッキー/ぼうぎょ/たいちょう - attack/lucky/defense/condition) | Camp stats screen (Start button, see the official manual's "Getting Started") |
+| `8` | Dungeon view with a free-moving corner-bracket cursor overlay | **Fire's targeting cursor** (gearboy-mcp session) - see [Item System](Item-System) `$03` and [Open Questions](Open-Questions) for the full confirmation |
+
+**Another `$c125=14` entry path, and a real stuck state (live gearboy-mcp session):**
+pressing A right after Select (while the monster-HP popup from Select is still showing)
+also lands on `$c125=14`, but unlike the Camp-menu path this one does **not** respond to
+A, B, Start, or any d-pad direction - the screen stays frozen on the dungeon view (not even
+the Camp menu renders) with the CPU still running normally (PC advancing). The only thing
+that clears it is pressing **Select again**, which pops it straight back to idle (`1`).
+Worth checking first if a session ever looks hung in this exact way before assuming a reset
+is needed.
+
+**A third "looks frozen, isn't" value: `$c125=0`.** Seen after backing out of the in-dungeon
+Start/Camp menu (see [Controls and Menus](Controls-and-Menus)) with B - the dungeon view
+looked completely normal and the CPU was running, but no d-pad or A press did anything
+(position, HP, and the monster array all stayed frozen) until a **B** press specifically
+dropped it back to idle (`1`). Same family as the `7`/`14` cases above: the dispatcher isn't
+actually stuck, it's just sitting in a state that only listens for one specific button.
 
 States `13`, `18`, `22`, `10`, `24` were also flagged but their screenshots just showed ordinary
 mid-movement dungeon frames with no obvious distinguishing UI - likely fine-grained

@@ -35,3 +35,17 @@ Useful PyBoy savestates captured along this flow (see `scratch/states/`, gitigno
 regeneratable by replaying the above): `guild.state`, `map.state`, `charsheet.state`,
 `loadout.state`, `items.state`, `items_full.state`, `dungeon.state` (B1F, HP 10/10,
 Monster 0/3).
+
+## The in-dungeon Start/Camp menu (gearboy-mcp session)
+
+Pressing Start mid-dungeon (not to be confused with the item-use popup, which comes from
+**A** with no adjacent target - see above) opens a 4-option menu, confirmed live:
+
+```
+マップ      (Map)
+ステータス  (Status - the character sheet, $c125=14)
+BGM-ON      (toggle background music)
+リセット    (Reset)
+```
+
+Not previously documented on this page. B backs out without side effects.

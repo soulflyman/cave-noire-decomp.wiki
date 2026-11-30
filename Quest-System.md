@@ -27,6 +27,13 @@ Found via the HUD-drawing routines (`Call_000_2b5d_DrawObjectiveTargetTiles` and
 `Call_000_2b72_DrawObjectiveProgressTiles`, bank 0), which look up the right pair of
 addresses from a table at `$2b8f`/`$2b97` indexed by `$c101`.
 
+**Live kill→counter increment confirmed** (gearboy-mcp session, quest 1/level 1): defeating
+a monster in combat (its HP struct field dropping to `0`, per [Monster System](Monster-System))
+incremented `$c16a` from `0` to `1` on the very next frame the slot was cleared, and the HUD
+"0/3" readout updated to "1/3" in lockstep. Previously this address pair was only confirmed
+from static savestate snapshots (e.g. `3`/`3` already complete) - this is the first time the
+actual increment was watched happen live.
+
 ## Per-level target values (ROM bank 2)
 
 The actual numeric targets per level live in ROM bank 2, CPU address `$6e10`-`$6e37`
