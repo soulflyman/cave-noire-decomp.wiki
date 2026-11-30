@@ -205,6 +205,12 @@ combat logs above exactly.
   perimeter of the room, never settling - matches "moves counterclockwise around room" far
   better than Minotaur's small 4-square loop. Seen consistently across two independent
   savestates.
+
+  **Can inflict Poison on hit, confirmed live** (gearboy-mcp session): a Tarantula melee
+  attack left the player with the poison status condition (see
+  [Combat System](Combat-System) "Poison status"), curable with Dokukeshi. Not yet
+  confirmed whether this is a guaranteed proc or a chance, or whether other monster classes
+  can inflict it too - only tested against this one.
 - **Class `4` = Barokusu** (rock-like, does not move at all - user-confirmed, from the
   [Sprite Glossary](Sprite-Glossary) image). Seen under **both** type `$01` and type `$02` -
   see "Type is not a reliable species indicator" below for what that implies.

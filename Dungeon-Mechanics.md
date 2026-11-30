@@ -209,7 +209,7 @@ points away from the room, towards the top-left).
 | `$0b` | Stone wall, inner corner NE | Confirmed (user-reported) |
 | `$0c` | Stone wall, inner corner SW | Confirmed (user-reported) |
 | `$0d` | Stone wall, inner corner NW | Confirmed (user-reported) |
-| `$0e` | **Hole**, specifically the variant used when the tile directly above it is a different floor tile - renders with foliage/vegetation visually hanging down into the hole from above | Confirmed (user-reported) |
+| `$0e` | **Hole** - falling in drops the player to the next floor down with real fall damage (gearboy-mcp session: stepping onto one on B1F landed on B2F at `4` HP down, `10→6`, in an entirely new room layout - not harmless, and not an instant-kill like lava either). The variant used when the tile directly above it is a different floor tile - renders with foliage/vegetation visually hanging down into the hole from above | Confirmed live |
 | `$10` | Stairs down | Confirmed live (`save_002.state`, user-identified in the grid tool at F3) |
 | `$1d` | Floor crack ("!!" warning) - see the hole-jump section above | Confirmed |
 | `$1b` | **Bridge pillar/pier** - the support structure poking up out of the lava that a walkable bridge deck tile sits on top of; always directly below a deck tile, never itself walkable | Confirmed live (user-clarified the role; the movement test's instant-HP-wipe is consistent: stepping where the pillar is means missing the deck and falling in) |
@@ -547,6 +547,21 @@ assuming those are always the player's own row/col, but while this state is acti
 values read back implied a multi-room "teleport" that never actually happened on screen) -
 tentatively, an attack-targeting/monster-turn exchange state that temporarily repurposes
 the position variables for the monster's cell, not a distinct player-movement mechanic.
+
+## Holes (`$0e`) - confirmed live: falling through drops you a floor, with fall damage
+
+Previously documented only as "a hole" with no confirmed consequence of stepping in one.
+Confirmed live in a gearboy-mcp session (quest 4/Fairy, level 1): walking onto a raw `$0e`
+cell on B1F immediately dropped the player to B2F - a brand new room, not the same one
+redrawn - taking real fall damage in the process (`wPlayerHP` `10→6`, i.e. `4` HP). The
+transition went through the same main-dispatcher state cluster as the stairs/corridor-run
+sequence (`$c100=10` briefly, then `$c100=4` through a longer blank-screen animation before
+settling back to `1`/idle on the new floor) - mechanically "falling down a hole" looks like
+a variant of the normal floor-descent transition rather than a wholly separate code path.
+Distinct from Lava (`$1b`, below): a hole costs HP but isn't instant death, and it *skips*
+straight to the next floor like stairs would, rather than failing the quest. Only one data
+point on the damage amount so far - not yet confirmed whether `4` is fixed or
+variable/scaled by anything (depth, Lucky, etc).
 
 ## Lava - confirmed live: raw tile `$1b` is a bridge pillar standing in it
 

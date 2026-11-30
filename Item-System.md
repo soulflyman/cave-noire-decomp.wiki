@@ -148,7 +148,7 @@ mechanic - it's deliberately triggered by using that item, not by bumping a wall
 | ID | Effect | StrategyWiki match |
 |---|---|---|
 | `$01` | Heal (item-screen name confirmed: カイフク/Kaifuku) | "Kaifuku" |
-| `$02` | Cure poison (item-screen name confirmed: ドクケシ/Dokukeshi) | "Dokukeshi" |
+| `$02` | Cure poison (item-screen name confirmed: ドクケシ/Dokukeshi). Confirmed live: used while poisoned (character sheet showed たいちょう「どく」/condition "Poison" instead of the normal OK), consumed the item and the condition line changed to たいちょうOK on the very next check - the poison-status byte itself wasn't isolated, but the cure's effect was. | "Dokukeshi" |
 | `$03` | Single-target damage spell, aimed with its own free-moving cursor (`$c125=8`) distinct from combat's adjacent-only select - confirmed live for **12 damage** in one hit (one-shot killing a 6 HP Tarantula), well above melee's observed 1-4 range (item-screen name confirmed: ファイヤー/Faiyaa) | "Fire" |
 | `$06` | Temporary attack buff, magnitude/duration scaled by Lucky | Likely "Kougeki" (temporary attack increase) |
 | `$07` | Orb — counted toward Orb quest progress (`$c16c`); item-screen name confirmed オーブ/Oobu | "Orb" |

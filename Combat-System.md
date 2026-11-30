@@ -136,6 +136,18 @@ This also answers the "hit chance" question definitively: there isn't one. Wheth
 monster can attack at all is purely positional (aligned with the player on row/column,
 adjacent), and this pseudo-random counter only determines *whether/where it moves instead*.
 
+## Poison status, confirmed live
+
+Not previously documented at all beyond the cure item's name. Confirmed live (gearboy-mcp
+session, Tarantula fight): after taking melee damage from a Tarantula, the character sheet's
+condition line (たいちょう, normally OK) read たいちょう「どく」("condition: Poison")
+instead. While poisoned, HP ticked down by **1 per turn** even with no monster adjacent and
+no further combat - confirmed across two separate idle turns (`5→4→` [interrupted by an item
+use, see below] and losing HP again on the very next plain turn after that). Dokukeshi
+(`$02`) cures it immediately - the condition line read OK again the turn after using it, and
+HP stopped draining. Not yet confirmed which monster classes can inflict it (only tested
+against Tarantula, class `3`) or whether the drain amount/duration varies.
+
 ## The Lucky stat
 
 `wPlayerLucky` (`$c123`) does **not** affect hit chance or combat accuracy at all. All of
