@@ -3,9 +3,12 @@
 Known WRAM addresses and their purpose. This is the English-language summary; the detailed
 derivation for each (how it was found, what verified it) is in `NOTES.md`.
 
-Addresses marked **(const)** have a named `DEF wXxx EQU $cXXX` constant in `src/bank_000.asm`.
-Everything else is documented here and in `NOTES.md` but still referenced by raw address in
-the source, since promoting every known address to a constant is ongoing work.
+Addresses marked **(const)** have a named WRAM `SECTION` label in `src/bank_000.asm` (a real
+linker symbol, not just a `DEF ... EQU` text macro - it shows up in `src/game.sym` and can be
+loaded into a live debugger, see CLAUDE.md "Live play / reverse-engineering with Gearboy
+MCP"). Existing code isn't required to reference a label by name for it to exist as a
+symbol - promoting the ~300 remaining raw-address call sites to use these names is separate,
+lower-risk-in-isolation, ongoing work.
 
 ## Player stats
 
@@ -16,30 +19,30 @@ the source, since promoting every known address to a constant is ongoing work.
 | `$c122` | `wPlayerDefense` **(const)** | Base defense stat |
 | `$c123` | `wPlayerLucky` **(const)** | Lucky stat — see [Combat System](Combat-System) |
 | `$c124` | `wPlayerMaxHP` **(const)** | Max HP, copied from current HP at quest start |
-| `$c129` | — | Effective attack (base + two equipment bonus bytes) |
-| `$c12a` | — | Effective defense (base + two equipment bonus bytes) |
-| `$c12d`/`$c12e` | — | Attack bonus bytes (e.g. from an equipped sword) |
-| `$c12f`/`$c130` | — | Defense bonus bytes (e.g. from an equipped shield) |
+| `$c129` | `wEffectiveAttack` **(const)** | Effective attack (base + two equipment bonus bytes) |
+| `$c12a` | `wEffectiveDefense` **(const)** | Effective defense (base + two equipment bonus bytes) |
+| `$c12d`/`$c12e` | `wAttackBonus1`/`wAttackBonus2` **(const)** | Attack bonus bytes (e.g. from an equipped sword) |
+| `$c12f`/`$c130` | `wDefenseBonus1`/`wDefenseBonus2` **(const)** | Defense bonus bytes (e.g. from an equipped shield) |
 
 ## Quest / dungeon state
 
 | Address | Name | Notes |
 |---|---|---|
-| `$c100` | — | Main game state dispatcher |
-| `$c101` | — | Current quest type: 1=Monster, 2=Gold, 3=Orb, 4=Fairy |
-| `$c102` | — | Current level (1-based index into per-level tables) |
+| `$c100` | `wMainState` **(const)** | Main game state dispatcher |
+| `$c101` | `wQuestType` **(const)** | Current quest type: 1=Monster, 2=Gold, 3=Orb, 4=Fairy |
+| `$c102` | `wQuestLevel` **(const)** | Current level (1-based index into per-level tables) |
 | `$c104` | `wCurrentFloor` **(const)** | Current dungeon floor number |
-| `$c125`/`$c126` | — | Secondary state machines (movement/menu sub-states) |
+| `$c125`/`$c126` | `wMovementState`/`wMovementSubstate` **(const)** | Secondary state machines (movement/menu sub-states) |
 | `$c149` | — | Generic "wait N frames, then transition" timer, reused by many unrelated states (not floor-crack-specific, despite an earlier hypothesis) |
 
 ### Quest objective tracking (per quest type)
 
-| Quest type (`$c101`) | Progress address | Target address |
+| Quest type (`wQuestType`) | Progress address | Target address |
 |---|---|---|
-| 1 (Monster) | `$c16a` | `$c16b` |
-| 2 (Gold) | `$c128` | `$c16e` |
-| 3 (Orb) | `$c16c` | `$c16d` |
-| 4 (Fairy) | `$c16f` | `$c170` |
+| 1 (Monster) | `$c16a` `wMonsterQuestProgress` **(const)** | `$c16b` `wMonsterQuestTarget` **(const)** |
+| 2 (Gold) | `$c128` `wGoldQuestProgress` **(const)** | `$c16e` `wGoldQuestTarget` **(const)** |
+| 3 (Orb) | `$c16c` `wOrbQuestProgress` **(const)** | `$c16d` `wOrbQuestTarget` **(const)** |
+| 4 (Fairy) | `$c16f` `wFairyQuestProgress` **(const)** | `$c170` `wFairyQuestTarget` **(const)** |
 
 Per-level target values are read from a table in ROM bank 2 (`$6e10`-`$6e37`), see
 [Quest System](Quest-System).
