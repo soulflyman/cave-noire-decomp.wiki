@@ -17,7 +17,7 @@ select-with-direction-then-confirm-with-A pattern — see [Combat System](Combat
 [Dungeon Mechanics](Dungeon-Mechanics) for the exact sequences. Descending a staircase is
 simpler: walk onto the stairs tile, then press A.
 
-## Boot → dungeon entry flow (explored headless via PyBoy)
+## Boot → dungeon entry flow (explored via headless scripted emulation)
 
 1. Boot (Konami logo) → title screen "PUSH START KEY" (~frame 870)
 2. **Start** (twice, with a gap) → Guild menu
@@ -31,7 +31,7 @@ simpler: walk onto the stairs tile, then press A.
 7. **A** (once fully loaded) → transition screen "B 1F" → actual dungeon view with HUD:
    `HPx/10`, objective counter, floor indicator bottom-right
 
-Useful PyBoy savestates captured along this flow (see `scratch/states/`, gitignored but
+Useful savestates captured along this flow (see `scratch/states/`, gitignored but
 regeneratable by replaying the above): `guild.state`, `map.state`, `charsheet.state`,
 `loadout.state`, `items.state`, `items_full.state`, `dungeon.state` (B1F, HP 10/10,
 Monster 0/3).

@@ -20,7 +20,7 @@ Live play (Beaten Dying Moon emulator) described a three-step interaction for ch
 adjacent, press direction again to select - shown as blinking corner markers -, A to open,
 then walk onto the dropped item and press A again to collect it), structurally similar to
 the attack-targeting flow in [Combat System](Combat-System). Tracing one specific instance
-in the disassembly, confirmed with PyBoy (see [Building the ROM](Building-the-ROM) for the
+in the disassembly, confirmed dynamically (see [Building the ROM](Building-the-ROM) for the
 method, [Open Questions](Open-Questions) for what's still unresolved), told a more nuanced
 story:
 
@@ -64,8 +64,8 @@ explicitly seeded with real entropy anywhere in the ROM (no boot-time write foun
 bank) - its drift comes entirely from how many times it's been called by the time you enter
 a dungeon, which in practice means "how the player navigated the menus."
 
-The useful consequence: since it's just two bytes, poking `$c011`/`$c012` directly in PyBoy
-before entering a dungeon reproduces a run deterministically, without needing a real
+The useful consequence: since it's just two bytes, poking `$c011`/`$c012` directly in a
+scripted session before entering a dungeon reproduces a run deterministically, without needing a real
 player-captured savestate. Tested by forcing a Gold quest (`$c101=2`) on top of an existing
 item-loadout savestate and sweeping many seed values: every seed produced an item at the
 same `$d500` offset, with only the spawn position varying - suggesting level 1 has a single
@@ -384,11 +384,11 @@ claim: in a dark room with a hidden monster shown only as the eye-pair sprite (O
 Akari. Matches the community description exactly.
 
 **Confirmed**, using a real savestate from floor B4F (deep enough to have darkness active,
-provided by the user via `tools/play_and_save.py`):
+provided by the user):
 
-- `pyboy.screen.image` renders the scene correctly (unlike the single-tile `Tile.image()`
-  API, which still returns solid black - a PyBoy quirk noted earlier in this project). The
-  screenshot matches the StrategyWiki description and the earlier reference screenshot
+- A full-screen render shows the scene correctly (a single-tile render returned solid
+  black instead - a rendering-API quirk noted earlier in this project, not a game
+  behavior). The screenshot matches the StrategyWiki description and the earlier reference screenshot
   exactly: a dense dither pattern covers almost the entire visible area, with only a small
   patch of real room art around the player, and the monster rendered as a plain white
   eye-pair sprite (OAM tile `140`, two sprites placed side by side).

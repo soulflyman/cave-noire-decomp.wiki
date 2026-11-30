@@ -3,8 +3,8 @@
 ## Targeting is a two-step select-then-confirm, and there is no hit/miss roll
 
 Combat is **not** a simple bump-attack. First observed via live play (Beaten Dying Moon
-emulator) and then traced in the disassembly and confirmed dynamically with PyBoy
-breakpoint hooks (`pyboy.hook_register`) on `combat2.state`, the actual sequence is:
+emulator) and then traced in the disassembly and confirmed dynamically with scripted
+breakpoint hooks on `combat2.state`, the actual sequence is:
 
 1. Walk up to stand adjacent to one or more monsters.
 2. Press the direction toward the monster you want to target — this doesn't move you (you're

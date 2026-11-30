@@ -13,9 +13,11 @@ game from these notes alone.
 - **Static analysis** — reading the disassembly, cross-referencing call sites, matching
   constants against values the [StrategyWiki Cave Noire pages](https://strategywiki.org/wiki/Cave_Noire)
   already document (base stats, quest targets, item/monster lists).
-- **Dynamic verification** — [PyBoy](https://github.com/Baekalfen/PyBoy) headless emulation:
-  memory watchpoints, savestate comparisons, and scripted input to actually trigger a
-  mechanic and watch RAM change in real time.
+- **Dynamic verification** — emulator-driven: memory watchpoints, savestate comparisons,
+  and scripted or live input to actually trigger a mechanic and watch RAM change in real
+  time. The tooling this uses (headless scripting, live-play debugging, etc.) is a
+  project-workflow concern, not a game fact - see the main repo's `README.md` and
+  `CLAUDE.md`, not this wiki, for that.
 
 Every finding below is labeled with how confident we are — "confirmed" means it was
 dynamically verified, "plausible" means it's a strong static-analysis hypothesis that still
@@ -41,4 +43,4 @@ things that need a specific savestate to confirm.
 
 This wiki is a curated, English-language summary. The detailed, chronological research log
 (in German) lives in `NOTES.md` in the main repository — if a page here says "see NOTES.md",
-that's where the full trace (code snippets, dead ends, exact PyBoy commands used) lives.
+that's where the full trace (code snippets, dead ends, exact commands/tooling used) lives.

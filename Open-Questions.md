@@ -2,7 +2,7 @@
 
 Things that are either unconfirmed (plausible from static analysis only) or not found at
 all, each with the kind of savestate/game state that would help close the gap. If you have
-PyBoy savestates matching any of these, or know how to reach them quickly, this is the
+savestates matching any of these, or know how to reach them quickly, this is the
 fastest way to contribute.
 
 ## Dungeon mechanics ([Dungeon Mechanics](Dungeon-Mechanics))

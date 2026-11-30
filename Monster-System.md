@@ -162,7 +162,7 @@ every live capture (see above).
 
 ## How the HP field was confirmed
 
-Two independent live fights against monster type `$01` (PyBoy, real HP, no cheats —
+Two independent live fights against monster type `$01` (real HP, no cheats —
 see below for why a naive invincibility hack doesn't work here):
 
 ```

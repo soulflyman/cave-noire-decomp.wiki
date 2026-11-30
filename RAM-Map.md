@@ -87,4 +87,4 @@ Per-level target values are read from a table in ROM bank 2 (`$6e10`-`$6e37`), s
 | `$da00`-`$dd00` | — | Triple-buffered OAM shadow area / background scroll copy |
 
 See `NOTES.md` for the full, chronological derivation of every address above, including
-dead ends and the exact PyBoy commands/hooks used to verify each one.
+dead ends and the exact commands/hooks used to verify each one.

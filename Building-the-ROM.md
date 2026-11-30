@@ -5,8 +5,10 @@
 - `tools/mgbdis/` — [mgbdis](https://github.com/mattcurrie/mgbdis) v3.0 (git submodule),
   the Game Boy disassembler that produced the original `src/` disassembly
 - RGBDS (`rgbasm`/`rgblink`/`rgbfix`) — installed system-wide, not vendored in this repo
-- `.venv/` — Python virtual environment with [PyBoy](https://github.com/Baekalfen/PyBoy) +
-  Pillow, used for headless emulation: memory watchpoints, screenshots, scripted input
+
+Dynamic-analysis tooling (headless scripting, live-play debugging, etc.) is a
+project-workflow concern, not documented here - see the main repo's `README.md` (and
+`CLAUDE.md` for the live-play-specific workflow).
 
 ## Build
 
@@ -36,7 +38,7 @@ Moon" web emulator.
 
 Given the effort that would take, code/data separation has been deliberately deferred in
 favor of incremental, RAM-watchpoint-driven exploration (find a mechanic, verify it
-dynamically with PyBoy, document it, rename what's relevant). This means some regions that
+dynamically, document it, rename what's relevant). This means some regions that
 mgbdis mis-decoded as code are actually data (and vice versa) — where that's safely provable
 (no real jump targets land inside the region), it gets converted to explicit `db`
 statements; where it's ambiguous, the original mis-decoded-but-byte-correct text is left
