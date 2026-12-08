@@ -262,6 +262,15 @@ This means **the terrain-ID tables on this page describe what's visually/byte-wi
 not necessarily what's mechanically "wall" vs "floor"** - worth keeping in mind for any
 future tile-identification work.
 
+Corroborating evidence that `$09` is deliberately dual-purpose rather than simply
+inconsistent: item `$04` (confirmed Oriru - see [Item System](Item-System)) specifically
+*scans for* raw tile `$09` as its stairs-placement precondition, and its effect only
+succeeds when it finds one. A "place stairs here" effect needs a cell that's really
+floor-functioning underneath, so the designers evidently used `$09` on purpose as a
+wall-textured-but-floor-functioning tile in some rooms - this doesn't explain the *per-cell*
+variation found above, but it does rule out "`$09` is just always collision-solid and the
+inconsistency is a bug/misread" as an explanation.
+
 #### Movement collision, partially traced
 
 Followed the actual move-commit code (bank 0, the unlabeled function starting around
