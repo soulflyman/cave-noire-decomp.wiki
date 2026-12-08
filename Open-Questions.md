@@ -142,14 +142,29 @@ fastest way to contribute.
   next cage). The quest progress counter (`$c16f`) incremented from `0` to `1` the instant
   the animation finished, and the exit door (`$11`) appeared in the same frame - same
   "door spawns on objective met" mechanic as the Monster quest, not Fairy-specific.
-- **Ganseki item effect** (fill hole/rock barrier): the official instruction booklet
-  confirms this behavior in text ("When placed on top of a hole or lava, it creates a tile.
-  When placed on a tile, it creates an obstacle.") but it's not yet matched to a specific
-  item ID or confirmed live. Needs a savestate with the Ganseki item in inventory, standing
-  next to a hole.
-- **Oriru item effect** (place stairs on adjacent tile): booklet-confirmed in text ("If
-  there are no obstacles, creates stairs leading to the next level."), same caveat as
-  Ganseki above. Needs a savestate with the Oriru item in inventory.
+- ~~**Ganseki item effect** (fill hole/rock barrier)~~ — matched statically to item `$05`:
+  its handler clears a hole/lava overlay flag at the facing cell and writes a replacement
+  tile ID into the room's tile grid, exactly matching the booklet's "creates a tile" text.
+  See [Item System](Item-System) "Partially understood" table. Still needs a live
+  savestate (standing next to a hole with `$05` in inventory) to confirm end-to-end, but the
+  static mechanism match is strong.
+- ~~**Oriru item effect** (place stairs on adjacent tile)~~ — matched statically to item
+  `$04` (not `$0c` as first guessed): checks current floor is below some max-floor limit,
+  clears any hole/lava overlay via the same routine `$05`/Ganseki uses, then writes raw
+  terrain `$10` (confirmed Stairs) directly into the room's tile grid, via the same
+  register-provenance as `$05`'s confirmed write (traced instruction-by-instruction, see
+  [Item System](Item-System)). Explains why `$04` scans for raw tile `$09` specifically -
+  see [Item System](Item-System) and the `$09` collision note below. Still needs a live
+  savestate to confirm end-to-end.
+- **What is item `$0c`, now that it's neither Ganseki nor Oriru**: teleports the player to a
+  position decoded from the current room's own `$206b` header (offset `$0e`), gated on the
+  facing cell being clear and floor-class. No tile-grid write found. Closest booklet match is
+  Tobu ("Fly"), but the destination isn't random/anywhere-in-room, it's a fixed per-room slot
+  - doesn't cleanly fit either description. See [Item System](Item-System).
+- **What is item `$0e`, now that it's not Oriru either**: examines all 4 neighbors for
+  terrain class `>1`, then funnels into the same generic adjacent-monster-hit check ordinary
+  combat uses (traced the `$c540`=5 sub-handler at bank 1 `$43af`) - reads as an
+  auto-targeted attack effect, not "transforms a monster". See [Item System](Item-System).
 - ~~**The "real" two-phase treasure chest**~~ — resolved: it's the same `$d500`
   tile-overlay mechanism after all, the bit 7 meaning was just initially read backwards.
   Bit 7 set = still-closed chest (select with direction + A opens it, revealing the item
@@ -192,12 +207,13 @@ fastest way to contribute.
 
 ## Item system ([Item System](Item-System))
 
-- **Four item type IDs never traced at all**: `$0f`, `$15`, `$16`, `$17` (see
-  [Item System](Item-System) "Fully untraced dispatch entries"). Purely static work -
-  decode their `Call_001_5190_ItemUseEffectDispatch` entries the same way `$13`/`$20` were
-  done. The official instruction booklet's "Fly" (warp to another spot in the same room)
-  and "transforms a monster" effects don't match any already-traced ID, making them the
-  leading candidates for these four.
+- ~~**Four item type IDs never traced at all**: `$0f`, `$15`, `$16`, `$17`~~ — resolved
+  statically: all four `Call_001_5190_ItemUseEffectDispatch` entries point to the same
+  address `$525c`, the confirmed shared no-op handler also used by `$10`/`$11` (gold) and
+  `$12` - using any of these four items does nothing. This rules them out as "Fly" or
+  "transforms a monster", which must be among the IDs with known-but-unnamed behavior
+  instead. See [Item System](Item-System) "Resolved: the remaining dispatch entries are
+  no-ops".
 - **~7 item type IDs with known behavior but unconfirmed exact name**: `$04`/`$05`/`$08`/
   `$09`/`$0b`/`$0c`/`$0e`/`$13`/`$20` (see [Item System](Item-System) "Partially understood"
   for what each one's code actually does - a real master dispatch table was found at
@@ -252,12 +268,27 @@ fastest way to contribute.
   for 1 orb"), and a Fairy-quest savestate showed `$c170=1` matching its "0/1" HUD readout.
   See [Quest System](Quest-System).
 - **The actual code that writes the resolved quest target into `$c16b`/`$c16d`/`$c16e`/
-  `$c170` at quest start**: searched further and ruled out one more false lead (a literal
-  `$6e1c` operand in bank 0 that turned out to belong to a sound-engine routine with bank 4
-  paged in, unrelated to the bank 2 quest table). Still not found - these four addresses are
-  never written via a literal store anywhere in bank 0/1, only ever read (for HUD display).
-  Must happen through a fully computed/indirect write not yet isolated. Needs a savestate
-  right at quest start with a memory-write watchpoint on these four addresses.
+  `$c170` at quest start**: searched further and ruled out two more false leads. First, a
+  literal `$6e1c` operand in bank 0 that turned out to belong to a sound-engine routine with
+  bank 4 paged in, unrelated to the bank 2 quest table. Second - and more substantial -
+  `Call_001_6169` (bank 1 `$6169`), the only place that loads these four addresses into `de`
+  at all (via a per-quest-type `rst RST_00` jump table), was fully traced and turns out to
+  only *read* them to build the initial HUD digit tiles, not write them - see
+  [Quest System](Quest-System) "One promising lead ruled out". Still not found - these four
+  addresses are never written via a literal store anywhere in bank 0/1, only ever read (for
+  HUD display). Must happen through a fully computed/indirect write not yet isolated, and
+  apparently not through `Call_001_6169` either. Needs a savestate right at quest start with
+  a memory-write watchpoint on these four addresses.
+  **Static search now exhausted further:** grepped every one of the 8 ROM banks for any
+  literal operand matching `$c16b`/`$c16d`/`$c16e`/`$c170` (the targets) or
+  `$6e00`/`$6e10`/`$6e1a`/`$6e24`/`$6e2e` (the bank 2 header/tables themselves) - the only
+  hits anywhere are the already-known `Call_001_6169` read-only path. The RST-table scanner
+  (`tools/find_misdecoded_regions.py`) doesn't flag that bank 2 region as a dispatch site
+  either, and the handful of `Call_000_04b7` (bank 2 switch) callers that land near
+  `$6d00`-`$6fff` all resolve to the unrelated item-pool/weight-template tables (`$6d4e`,
+  `$6da6`). So the write genuinely isn't reachable through any literal address anywhere in
+  the disassembly - it must be a fully runtime-computed destination, meaning this is now a
+  live-watchpoint-only question, not a remaining static-analysis gap.
 - **A second, independent per-floor "bonus feature" system** (`$c271`-`$c27a`, distinct from
   the known `$c300` object table): found and structurally traced (see
   [Dungeon Mechanics](Dungeon-Mechanics) "A second, separate per-floor 'bonus feature'
