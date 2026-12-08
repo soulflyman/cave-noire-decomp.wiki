@@ -98,12 +98,21 @@ signal isn't selective enough on its own, and it isn't included in the script.
 
 Treat the 87 high-confidence regions as a strong starting point for manual review, not as
 ground truth to blindly convert to `db` statements - and treat the 204 unresolved sites as
-exactly that: open questions, not findings. One bank 0 region has now also been checked by
-hand beyond the 3 already-known cases: the 12-entry table at `$05f4`-`$060c` (dispatch site
-bank 0 `$05f3`), reached from `Call_000_05de` with the index taken straight from `[$c008]`
-(a per-object state counter, untouched by the `cp $03` branch right before the dispatch).
-All 12 decoded targets land on real, labeled instruction starts - 11 of them begin
-identically with `ld a, [$c009]`, consistent with a genuine 12-way state handler rather
-than a coincidental decode. The rest of the 87 are still unverified; that's the natural
-next step before trusting this list for anything beyond "don't try to 'fix' these bytes as
-code."
+exactly that: open questions, not findings. Two bank 0 regions have now also been checked
+by hand beyond the 3 already-known cases, and turned out to chain together:
+
+- The 12-entry table at `$05f4`-`$060c` (dispatch site bank 0 `$05f3`), reached from
+  `Call_000_05de` with the index taken straight from `[$c008]` (a per-object state
+  counter, untouched by the `cp $03` branch right before the dispatch). All 12 decoded
+  targets land on real, labeled instruction starts - 11 of them begin identically with
+  `ld a, [$c009]`.
+- One of those 12 targets, `$0a48`, itself reloads `[$c009]` and dispatches through a
+  second table, the 11-entry one at `$0a4c`-`$0a62` (dispatch site `$0a4b`). All 11
+  decoded targets land on real, labeled instruction starts too, mostly `call
+  Call_000_2f7c`.
+
+`$0a48` landing exactly on one of `$05f3`'s own targets is a strong cross-check: it means
+these two tables are a genuine nested state/sub-state dispatch (`[$c008]` picks a state,
+one of its handlers reloads `[$c009]` for a sub-state), not two coincidentally-overlapping
+false positives. The rest of the 87 are still unverified; that's the natural next step
+before trusting this list for anything beyond "don't try to 'fix' these bytes as code."
