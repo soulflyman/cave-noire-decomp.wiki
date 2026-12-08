@@ -17,27 +17,27 @@ every run, refusing to print a scan if either check fails.
 
 ## Results
 
-Across all eight ROM banks, `rst RST_00` occurs 291 times. 100 of those resolve to a
+Across all eight ROM banks, `rst RST_00` occurs 291 times. 101 of those resolve to a
 table size the script can actually stand behind:
 
 | Confidence | Regions | Bytes | What it means |
 |---|---|---|---|
-| Mask-bound | 23 | 196 | The preceding instruction is `and $NN`, so the dispatch index can only be one of NN+1 values - an upper bound on entry count, confirmed against the forward decode (see below) rather than taken at face value, since the real table can end earlier. |
-| Forward-resolved | 64 | 768 | No mask available; the table's own decoded entries point at exactly where it ends (works when handlers are laid out right after the table). |
+| Mask-bound | 25 | 212 | The preceding instruction is `and $NN`, so the dispatch index can only be one of NN+1 values - an upper bound on entry count, confirmed against the forward decode (see below) rather than taken at face value, since the real table can end earlier. Also matches when exactly one `A`-preserving instruction (`pop bc`/`pop de`/`pop hl`, or a plain store of `A` to memory) sits between the `and $NN` and the `rst RST_00` - see "Methodology and limitations" below. |
+| Forward-resolved | 63 | 760 | No mask available; the table's own decoded entries point at exactly where it ends (works when handlers are laid out right after the table). |
 | State-signal-resolved | 13 | 178 | No mask, and the forward decode above never lands on a confirmed boundary either; the instruction right before `rst RST_00` is `ld a, [$cNNN]` (this project's other hard, unambiguous dispatch-on-a-known-state-variable convention), and every decoded target re-syncs with mgbdis's own reported instruction boundaries within at most two hand-decoded instructions - see "Methodology and limitations" below. |
-| **High-confidence total** | **100** | **1142** | |
-| Unresolved (needs manual review) | 191 | - | No decoded word ever looked like a plausible address at all, and there's no `ld a, [$cNNN]` read before the `rst RST_00` to even attempt the state-signal strategy. 105 of these 191 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
+| **High-confidence total** | **101** | **1150** | |
+| Unresolved (needs manual review) | 190 | - | No decoded word ever looked like a plausible address at all, and there's no `ld a, [$cNNN]` read before the `rst RST_00` to even attempt the state-signal strategy. 105 of these 190 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
 
 Per-bank breakdown (high-confidence only):
 
 | Bank | Regions | Bytes |
 |---|---|---|
 | `bank_000` | 39 | 446 |
-| `bank_001` | 60 | 688 |
+| `bank_001` | 61 | 696 |
 | `bank_002` | 0 | 0 |
 | `bank_003` | 1 | 8 |
 | `bank_004`-`bank_007` | 0 | 0 |
-| **Total** | **100** | **1142** |
+| **Total** | **101** | **1150** |
 
 Three regions were already identified and documented individually, by hand, before this
 scan existed: the quest-target-write dispatch at bank 1 `$6199` (see
@@ -205,5 +205,43 @@ undefined on GB, so unambiguous proof mgbdis is looking at non-code bytes) withi
 either side? 105 of 191 (55%) are - meaning their `$c7` byte is very likely just one more
 coincidental value inside a data blob (graphics/sound/level data) that's already visibly
 not code by this independent signal, not a real trampoline that strategy 3 failed to
-catch. The remaining 86 have no such nearby corroboration either way and would need
-individual manual review to settle - same status as before: open questions, not findings.
+catch. The remaining 86 had no such nearby corroboration either way.
+
+### OpenRouter-assisted triage of the 86 remaining open sites
+
+Those 86 were run through `tools/openrouter_assist.py` one at a time (raw byte context,
+~50 bytes either side of the `rst RST_00`), asking for a GARBAGE/TABLE/UNCLEAR verdict per
+the same structural criteria documented above. This is explicitly a triage pass, not a
+source of fact: every verdict was then checked by hand against `mg_starts` before being
+trusted, the same way every strategy above already is. Result: 81 GARBAGE (not
+individually re-verified - the batch stayed a triage signal, not a finding, for these),
+and 3 TABLE verdicts, which manual verification split three ways:
+
+- **bank_001 `$789e`** - false positive, and the *same* one already caught and rejected by
+  the naive strategy-3 attempt above. Its 28 decoded "entries" are overwhelmingly the same
+  repeated value (`$795d`, 24 of 28 times) - the tell that distinguishes this from a real
+  table even though several of those repeated values happen to coincidentally land on real
+  instruction starts (so simple "does this resync?" checks alone aren't enough; a real
+  table's entries are supposed to be meaningfully distinct per dispatch index).
+- **bank_001 `$7a19`** - rejected. Its first 4 decoded words do look distinct and do all
+  land on real instruction starts (`$45be`/`$45b0`/`$45cc`/`$45da`), but the mask math
+  doesn't check out (the dispatch value is `inc a`'d *after* an `and $03`, meaning a real
+  5th table entry should exist for the now-possible index 4 - but the next word is out of
+  bank range) and the bytes immediately after the "table" (`db $fd`, a few more
+  nonsense instructions) don't resume as sensible code the way every confirmed table's
+  does. Coincidence, not a real trampoline.
+- **bank_001 `$79bd`** - confirmed real. `and $03` / `pop hl` / `rst RST_00`: the `pop hl`
+  provably doesn't touch `A`, so the mask bound (4 entries) still applies even though it's
+  not the instruction immediately before the `rst`. Its 4 entries point backward to
+  earlier call-stub code (`$4860`/`$487e`/`$4896`/`$48ae`, matching real `Call_001_48e3`-
+  style instruction starts exactly), which is why the forward-pointer heuristic couldn't
+  confirm it on its own. Folded into the scanner's mask-bound check as a one-instruction
+  lookback restricted to a short safelist of `A`-preserving instructions (see
+  `find_misdecoded_regions.py`'s `A_PRESERVING_RE`) - this is what moved the
+  high-confidence total from 100/1142 to 101/1150 bytes above.
+
+Net lesson: the OpenRouter pass was useful exactly as a cheap first filter to avoid hand-
+reading all 86 contexts, but its positive ("TABLE") verdicts were right only 1 time in 3 -
+every one of them still needed the same manual `mg_starts`/entry-distinctness verification
+as every other strategy here before being trusted. The remaining 85 open sites (86 minus
+the one now-confirmed `$79bd`) stay open questions, not findings.
