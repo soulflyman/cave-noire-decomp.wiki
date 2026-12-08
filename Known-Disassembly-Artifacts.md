@@ -114,5 +114,37 @@ by hand beyond the 3 already-known cases, and turned out to chain together:
 `$0a48` landing exactly on one of `$05f3`'s own targets is a strong cross-check: it means
 these two tables are a genuine nested state/sub-state dispatch (`[$c008]` picks a state,
 one of its handlers reloads `[$c009]` for a sub-state), not two coincidentally-overlapping
-false positives. The rest of the 87 are still unverified; that's the natural next step
-before trusting this list for anything beyond "don't try to 'fix' these bytes as code."
+false positives.
+
+All 21 of bank 1's masked tables in the dense `$79ab`-`$7fa5` run (listed above) were also
+spot-checked the same way, decoding their raw target words directly rather than trusting
+mgbdis's own instruction grouping - every target lands on a real instruction start. Many
+reuse the same handful of handler addresses in different orders (e.g. `$45b0`/`$45be`/
+`$45cc`/`$45da` across several 4-entry tables), consistent with small per-direction
+dispatches (4 entries = 4 facings) rather than coincidental decodes.
+
+A broader pass then checked every decoded target across all 87 regions against whether an
+"`; $XXXX:`" comment exists at that address anywhere in the file - a cheap but imprecise
+proxy, since mgbdis emits one of those on every byte, including bytes buried inside
+still-undetected data. 16 regions came back flagged by that proxy; hand-checking all 16
+against the *raw bytes* at the flagged address (not mgbdis's own, often locally
+mis-grouped, instruction boundary) showed every single one was a false alarm, for one of
+two reasons:
+
+- The flagged target is exactly the table's own end address - which, by construction (see
+  `decode_table_end` above), is itself frequently the second byte of whatever bogus
+  multi-byte instruction mgbdis grouped the table's own last data word into, so no
+  standalone `; $XXXX:` line exists for it even though real code starts there.
+- The flagged target lands on a real instruction that mgbdis never auto-labelled
+  (`Call_000_xxxx`), because the only thing calling it was this table, which mgbdis itself
+  misdecoded as garbage. Decoding the raw bytes at the target address by hand always
+  produced a sensible instruction (e.g. bank 0 `$6129`'s table points at `$6150`, which
+  looks unlabelled because mgbdis's bogus decode swallowed it into the operand of a fake
+  `add sp, -$33` two bytes earlier - the real byte there is `$fa`, i.e. `ld a, [$c031]`, a
+  perfectly ordinary WRAM read matching the style of every other handler nearby).
+
+Net result: 0 of the 87 high-confidence regions have failed hand-verification so far,
+across 23 individually checked (2 bank 0 tables, all 21 of the `$7a76`-cluster bank 1
+tables) plus the 16 flagged-then-cleared edge cases above. The remaining ~64 are still
+unverified; that's the natural next step before trusting this list for anything beyond
+"don't try to 'fix' these bytes as code."
