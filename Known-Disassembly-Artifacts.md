@@ -5,7 +5,7 @@ instructions, so inline jump tables placed directly after a computed jump appear
 bogus code in the listing. The detection rule is structural: `rst RST_00` is by project
 convention always a computed-jump trampoline, so no fallthrough execution is possible and
 every byte following it is guaranteed to be table data rather than instructions - but the
-table's actual *length* still needs figuring out, and that turned out to need two
+table's actual *length* still needs figuring out, and that turned out to need three
 different techniques (see "Methodology and limitations" below). This is not a new finding
 about individual game mechanics but a tooling inventory: it records where the current
 disassembly is known to be wrong, primarily to warn future disassembly work away from
@@ -17,26 +17,27 @@ every run, refusing to print a scan if either check fails.
 
 ## Results
 
-Across all eight ROM banks, `rst RST_00` occurs 291 times. Only 87 of those resolve to a
+Across all eight ROM banks, `rst RST_00` occurs 291 times. 100 of those resolve to a
 table size the script can actually stand behind:
 
 | Confidence | Regions | Bytes | What it means |
 |---|---|---|---|
 | Mask-bound | 23 | 196 | The preceding instruction is `and $NN`, so the dispatch index can only be one of NN+1 values - an upper bound on entry count, confirmed against the forward decode (see below) rather than taken at face value, since the real table can end earlier. |
 | Forward-resolved | 64 | 768 | No mask available; the table's own decoded entries point at exactly where it ends (works when handlers are laid out right after the table). |
-| **High-confidence total** | **87** | **964** | |
-| Unresolved (needs manual review) | 204 | - | No decoded word ever looked like a plausible address at all - the scan stops at the very first byte in 177 of these 204 cases. Overwhelmingly concentrated in banks 2, 4, 5, 6, 7 (179 of 204) - those banks are mostly non-code data (graphics/sound/level data), so most of their `$c7` bytes are coincidental data, not real `rst RST_00` trampolines in the first place. |
+| State-signal-resolved | 13 | 178 | No mask, and the forward decode above never lands on a confirmed boundary either; the instruction right before `rst RST_00` is `ld a, [$cNNN]` (this project's other hard, unambiguous dispatch-on-a-known-state-variable convention), and every decoded target re-syncs with mgbdis's own reported instruction boundaries within at most two hand-decoded instructions - see "Methodology and limitations" below. |
+| **High-confidence total** | **100** | **1142** | |
+| Unresolved (needs manual review) | 191 | - | No decoded word ever looked like a plausible address at all, and there's no `ld a, [$cNNN]` read before the `rst RST_00` to even attempt the state-signal strategy. 105 of these 191 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
 
 Per-bank breakdown (high-confidence only):
 
 | Bank | Regions | Bytes |
 |---|---|---|
-| `bank_000` | 28 | 292 |
-| `bank_001` | 58 | 664 |
+| `bank_000` | 39 | 446 |
+| `bank_001` | 60 | 688 |
 | `bank_002` | 0 | 0 |
 | `bank_003` | 1 | 8 |
 | `bank_004`-`bank_007` | 0 | 0 |
-| **Total** | **87** | **964** |
+| **Total** | **100** | **1142** |
 
 Three regions were already identified and documented individually, by hand, before this
 scan existed: the quest-target-write dispatch at bank 1 `$6199` (see
@@ -162,5 +163,47 @@ regions singled out above (tracing what the index register actually holds, confi
 handlers make sense as a group, cross-checking against other known tables) - it only
 confirms that every decoded target is a real, addressable instruction rather than noise -
 but combined with the self-test, the overlap check, and the 23 deeper manual reviews, it's
-a strong basis for treating the 87 as reliable. The 204 unresolved sites remain open
-questions, not findings.
+a strong basis for treating the 87 as reliable.
+
+### A third strategy: resyncing from the `ld a, [$cNNN]` dispatch signal
+
+The 204 originally-unresolved sites were then revisited with a specific question: for how
+many of them does the instruction right before `rst RST_00` read a known state variable
+(`ld a, [$cNNN]`) - this project's other hard, unambiguous "this is a real dispatch"
+convention, just as solid as the `and $NN` mask, independently confirmed throughout this
+wiki for `$c100`, `$c125`, `$c126`, `$c512`, etc.? 11 sites matched. Decoding their raw
+target words and checking each one against mgbdis's own reported instruction boundaries
+(directly, or after hand-decoding up to two instructions forward using the same GB
+opcode-length table from above) confirmed all 11 as real tables, plus one more
+(bank 0 `$22ff`, on `$c107`) found the same way once the search was generalized from "has
+the exact `ld a, [$cNNN]` signal" to "any site this strict" - 13 in total, now folded into
+`find_misdecoded_regions.py` as a third resolution strategy (`resync_prefix_end`).
+
+This replaced an earlier, more permissive first attempt that is worth recording as a
+cautionary tale: naively trusting *any* site where a forward-pointing target was found but
+never reached by the every-other-byte scan cursor (the same odd-byte-offset wrinkle that
+affects these `ld a, [$cNNN]` tables) "resolved" 22 sites instead of 13 - but 10 of those
+were false positives (coincidental `$c7` bytes inside unrelated, already-nonsensical data,
+most sitting right next to an mgbdis `db $NN` invalid-opcode marker: bank 1 `$789e`, bank 2
+`$5c95`, bank 3's `$6f62`/`$6f68`/`$6f74`/`$6fa1`, bank 4's `$4c8b`/`$6799`/`$7254`, bank 5
+`$4b02`), and even among the 11 genuine ones, the naive version's own reported boundary was
+wrong (2-4 bytes too long - one phantom extra table entry) for three of them: `$33d8`,
+`$33f8`, and `$3bbd`, all `$c126`/`$c512`-keyed tables sitting in a densely-packed run where
+an early table entry's word coincidentally looked like a plausible address further out.
+Gating the whole thing on the explicit `ld a, [$cNNN]` signal, and replacing "trust the
+first forward-pointing word" with "walk forward only while every entry's target actually
+re-syncs with a real mgbdis boundary", fixed both problems at once and is what shipped as
+`resync_prefix_end`. Concretely, for `$33d8`/`$33f8`/`$3bbd`, the naive scan's reported end
+landed 2-4 bytes into the *next* real instruction after the table (in two of the three
+cases, literally the `ld a, [$cXXX]` setup for an adjacent, separately-dispatched table) -
+decoding that address by hand each time showed real, sensible code resuming exactly where
+the stricter walk now says it does.
+
+The 191 sites still unresolved after all three strategies were spot-checked for a cheap
+corroborating signal: is there an mgbdis-reported invalid opcode (`db $NN` - genuinely
+undefined on GB, so unambiguous proof mgbdis is looking at non-code bytes) within 12 bytes
+either side? 105 of 191 (55%) are - meaning their `$c7` byte is very likely just one more
+coincidental value inside a data blob (graphics/sound/level data) that's already visibly
+not code by this independent signal, not a real trampoline that strategy 3 failed to
+catch. The remaining 86 have no such nearby corroboration either way and would need
+individual manual review to settle - same status as before: open questions, not findings.
