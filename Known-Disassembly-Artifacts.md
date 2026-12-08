@@ -143,8 +143,24 @@ two reasons:
   `add sp, -$33` two bytes earlier - the real byte there is `$fa`, i.e. `ld a, [$c031]`, a
   perfectly ordinary WRAM read matching the style of every other handler nearby).
 
-Net result: 0 of the 87 high-confidence regions have failed hand-verification so far,
-across 23 individually checked (2 bank 0 tables, all 21 of the `$7a76`-cluster bank 1
-tables) plus the 16 flagged-then-cleared edge cases above. The remaining ~64 are still
-unverified; that's the natural next step before trusting this list for anything beyond
-"don't try to 'fix' these bytes as code."
+That raw-byte-decode technique was then generalized into a one-off script covering every
+one of the 87 regions, not just the 16 flagged ones: for each decoded target, check
+whether it's already one of mgbdis's own reported instruction starts (trivially fine),
+exactly the table's own end (the expected self-reference case above), or - if neither -
+manually decode instructions forward from it using a hand-written GB opcode-length table
+(all 256 primary opcodes, `$CB`-prefixed treated as a fixed 2 bytes, the handful of
+opcodes undefined on GB flagged as invalid) until it re-syncs with one of mgbdis's own
+reported boundaries, or hits an invalid opcode first (a genuine failure). Across all 87
+regions' decoded targets, only one needed more than a single extra instruction to
+re-sync - the same `$6129`/`$6150` case above, which takes two hops (`ld a, [$c031]` then
+`or a`) before landing exactly on mgbdis's own `$6154` boundary - and none hit an invalid
+opcode.
+
+**Net result: all 87 of the 87 high-confidence regions have now been checked this way,
+with zero failures.** That is not the same as the deeper, by-hand review done for the 23
+regions singled out above (tracing what the index register actually holds, confirming
+handlers make sense as a group, cross-checking against other known tables) - it only
+confirms that every decoded target is a real, addressable instruction rather than noise -
+but combined with the self-test, the overlap check, and the 23 deeper manual reviews, it's
+a strong basis for treating the 87 as reliable. The 204 unresolved sites remain open
+questions, not findings.
