@@ -436,3 +436,23 @@ textbook cases worth naming:
 No counterexamples found in this sample - consistent with the 82/83 GARBAGE triage signal,
 though (as with every spot-check in this document) the remaining 71 un-sampled sites stay
 an unverified LLM signal, not individually confirmed findings.
+
+### A second, independent OpenRouter pass over the remaining 71 sites
+
+Rather than hand-verifying the remaining 71 (83 minus the 12 spot-checked above) directly,
+a fourth OpenRouter batch was run over exactly that set, as a second, independent opinion
+against the triage batch that originally classified them (same prompt, same model, separate
+API calls, no shared state between runs). Result: **zero disagreements across all 71
+sites** - every site got the identical verdict both times, 70 GARBAGE and 1 TABLE
+(`$789e` again, the *same* persistent false positive already caught and rejected twice
+before - see above - now flagged TABLE for a third independent time, for the same reason
+each time, the degenerate mostly-repeated-entry pattern). One request in the second batch
+returned an empty response and was simply retried once, which then returned GARBAGE
+consistent with the rest.
+
+This is corroborating evidence for the GARBAGE triage signal on all 71 (two independent
+queries landing on the same answer every time is harder to explain by chance than one
+query alone would be), but it is still not the same thing as hand-reading the raw bytes the
+way every other confirmed finding in this document was checked - the model could in
+principle make the *same* mistake twice given the same input, so this strengthens but does
+not replace the "triage, not finding" caveat for these 71 specific sites.
