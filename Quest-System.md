@@ -69,38 +69,52 @@ Orb quest at level 2, and `$c170=2` for a Fairy quest at level 2 - both matching
 table's level-2 entries (`$6e24`/`$6e2e`, value `02`) exactly, extending the live
 cross-check beyond level 1.
 
-**Found** (gearboy-mcp session, live write-breakpoint on all four target addresses, caught
-on the very first quest-start after boot — a Level-2 Fairy quest): the write happens at
-bank 0 `$1044`-`$1045` (`LD A,(HL)` / `LD (DE),A`), a single-byte copy reached from
-`Call_000_05de` → (bank 0 `$0834`) `CALL $1034`. Both operands of that copy are resolved
-through chained indirect lookups, not a literal address, which is exactly why the earlier
-static search (every literal operand in every bank, see below) never found it:
+**Found and fully traced** (gearboy-mcp session, live write-breakpoints on all four target
+addresses, hit on every quest-select screen change - not just once at confirm): the write
+happens at bank 0 `$1044`-`$1045` (`LD A,(HL)` / `LD (DE),A`), a single-byte copy reached
+from `Call_000_05de` → (bank 0 `$0834`) `CALL $1034`. Both operands of that copy come from
+one indirect lookup, not a literal address, which is exactly why the earlier static search
+(every literal operand in every bank, see below) never found it. The write re-fires live
+every time the player changes the quest type or level on the select screen (keeping the
+confirmation-scroll text always in sync), not just once at the final "OK" - that's also why
+the first breakpoint hit was caught mid-navigation rather than on confirm.
 
-- **Source (`HL`)**: bank 0 `$1034` calls the bank-switch helper at `$04B7` (switches the
-  ROM1 window to bank 2), loads the quest *type* (`$c101`), and calls the generic
-  "4-byte-strided pointer table" helper at `$042A` (`A*4` via `ADD A,A`×2, then `RST $28` to
-  add the offset to `HL`, then reads a 16-bit pointer via `LD E/D,(HL)`). With `$c101=4`
-  (Fairy) this reads the pointer table at `$6dfc`+`4*4` = `$6e0c`-`$6e0f` — the *last* 4 bytes
-  of the already-documented 16-byte header at `$6e00`-`$6e0f`, confirming that header's
-  quest-type indexing starts one entry before `$6e00` with type values being 1-based
-  (type `1`/Monster would read `$6e00`-`$6e03`, etc.). That pointer is then followed
-  indirectly (`RST $08` → the nested dispatch at `$0433`-`$043c`, itself another
-  `RST $28`/`RST $08` pair) to land `HL` on the matching per-type value table - `$6e2e`
-  for Fairy, exactly the table already documented above. Back in `$1034`, the quest
-  *level* (`$c102`) is loaded and added via a second `RST $28`, indexing to the one BCD
-  byte for this level (`$6e2e`+`1` = `$6e2f` = `02`, matching the live "Level 2" selection
-  and the table's level-2 Fairy entry).
-- **Destination (`DE`)**: set further up the same call chain, at bank 0 `$082c`
-  (`RST $00` dispatching on a selector byte at `$c14f`, another inline-table trampoline of
-  the same kind documented throughout this project) - confirmed live as `DE=$c170` for this
-  Fairy-quest run, matching the target-address table above exactly. The selector byte's
-  exact per-quest-type mapping (why `$c14f` read `1` for quest type `4` here) wasn't
-  decoded for all four cases this session, only confirmed correct for Fairy/`$c170` - a
-  minor remaining detail, not a gap in the overall mechanism.
+`$1034` calls the bank-switch helper at `$04B7` (switches the ROM1 window to bank 2), loads
+the quest *type* (`$c101`, 1-4), and calls the generic "4-byte-strided table" helper at
+`$042A` (`A*4` via `ADD A,A`×2, `RST $28` adds the offset to `HL=$6dfc`, landing on a 4-byte
+header entry). That helper reads the entry as `[target_lo, target_hi, ptr_lo, ptr_hi]`:
+`LD E,(HL)`/`LD D,(HL)` give **`DE` directly as the WRAM target address** (no separate
+dispatch needed - this single header entry supplies *both* operands), then `RST $08`
+(`HL = *HL`, a plain 16-bit dereference) resolves the remaining 2 bytes into **`HL` as a
+pointer one byte before the per-type value table** - the same "store pointer-1 for a
+1-based index" trick already documented below for `BaseStatsByLevel`. Back in `$1034`, the
+quest *level* (`$c102`, 1-based) is loaded and added via a second `RST $28`, landing `HL`
+exactly on the right BCD byte, which is then copied to `[DE]`.
 
-The live breakpoints also confirmed only `$c170` gets written on a Fairy-quest start -
-`$c16b`/`$c16d`/`$c16e` saw no write at all during the same run, consistent with each
-quest type only ever touching its own single target address.
+Read directly from bank 2 (`$6e00`-`$6e0f`, i.e. `$6dfc + 4*type`), the header confirms this
+byte-for-byte:
+
+```
+$6e00 (type 1, Monster): 6B C1 0F 6E  → target $c16b, table ptr $6e0f (+1 = $6e10 ✓)
+$6e04 (type 2, Gold):    6E C1 19 6E  → target $c16e, table ptr $6e19 (+1 = $6e1a ✓)
+$6e08 (type 3, Orb):     6D C1 23 6E  → target $c16d, table ptr $6e23 (+1 = $6e24 ✓)
+$6e0c (type 4, Fairy):   70 C1 2D 6E  → target $c170, table ptr $6e2d (+1 = $6e2e ✓)
+```
+
+**All four quest types live-confirmed**, each at level 1, by quickly cycling through the
+quest-select screen and reading the registers at the write breakpoint:
+
+| Type | `DE` (dest) | `HL` (source, after level offset) | Value written | Matches table? |
+|---|---|---|---|---|
+| 1 Monster | `$c16b` | `$6e10` | `03` | yes (`$6e10` level 1 = 3) |
+| 2 Gold | `$c16e` | `$6e1a` | `02` | yes (`$6e1a` level 1 = 2) |
+| 3 Orb | `$c16d` | `$6e24` | `01` | yes (`$6e24` level 1 = 1) |
+| 4 Fairy | `$c170` | `$6e2e` | `01` | yes (`$6e2e` level 1 = 1) |
+
+Each confirmation scroll's displayed objective text ("3ひきモンスターをたおせ",
+"2ゴールドをあつめる", etc.) matched the written value exactly in every case. This
+mechanism is now considered fully resolved for all four quest types, live and statically
+cross-checked against each other.
 
 The table itself was originally located by directly searching the ROM bytes for the known
 StrategyWiki numbers, not by following the code path - the code path above was found

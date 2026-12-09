@@ -268,18 +268,19 @@ fastest way to contribute.
   for 1 orb"), and a Fairy-quest savestate showed `$c170=1` matching its "0/1" HUD readout.
   See [Quest System](Quest-System).
 - ~~**The actual code that writes the resolved quest target into `$c16b`/`$c16d`/`$c16e`/
-  `$c170` at quest start**~~ — resolved live (gearboy-mcp session, write-breakpoints on all
-  four addresses, hit on the very first quest start after boot): bank 0 `$1044`-`$1045`
-  (`LD A,(HL)` / `LD (DE),A`, reached from `Call_000_05de`), with both operands resolved
-  through chained indirect pointer lookups (quest-type-indexed header at `$6dfc`-`$6e0f` →
-  per-type value table `$6e10`/`$6e1a`/`$6e24`/`$6e2e` indexed again by quest level; a
-  separate `RST $00` dispatch at `$082c` on a selector byte at `$c14f` sets the destination
-  `DE`) - exactly why no literal operand search ever found it. See
-  [Quest System](Quest-System) for the full trace. Confirmed end-to-end for a Level-2 Fairy
-  quest (`$c170` written to `02`, matching the table). Only `$c170` was written during that
-  run - `$c16b`/`$c16d`/`$c16e` saw no write, consistent with each quest type only touching
-  its own target address. Still open: the exact per-quest-type meaning of the `$c14f`
-  selector byte wasn't individually decoded for the other three quest types.
+  `$c170` at quest start**~~ — fully resolved live (gearboy-mcp session, write-breakpoints on
+  all four addresses, re-firing live on every quest-select screen change): bank 0
+  `$1044`-`$1045` (`LD A,(HL)` / `LD (DE),A`, reached from `Call_000_05de` → `$0834` →
+  `$1034`). Both operands come from one indirect lookup: `$1034` switches to ROM bank 2 and
+  indexes a 4-byte-per-type header at `$6dfc`+`4*type` (bank 2, `$6e00`-`$6e0f`) whose entry
+  directly supplies `DE` (the WRAM target address, read as the entry's first 2 bytes) *and*,
+  after one more dereference, `HL` (a pointer one byte before the matching per-type value
+  table `$6e10`/`$6e1a`/`$6e24`/`$6e2e` - the same "store pointer-1" trick as
+  `BaseStatsByLevel`); the quest level then indexes into that value table for the final
+  byte. See [Quest System](Quest-System) for the full trace including the raw header bytes.
+  **All four quest types confirmed live** at level 1, matching the value table and the
+  confirmation-scroll text exactly in every case: Monster → `$c16b`=`03`, Gold → `$c16e`=`02`,
+  Orb → `$c16d`=`01`, Fairy → `$c170`=`01`.
 - **A second, independent per-floor "bonus feature" system** (`$c271`-`$c27a`, distinct from
   the known `$c300` object table): found and structurally traced (see
   [Dungeon Mechanics](Dungeon-Mechanics) "A second, separate per-floor 'bonus feature'
