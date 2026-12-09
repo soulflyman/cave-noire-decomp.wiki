@@ -8,11 +8,43 @@ bank 0) sets the main state machine (`$c126`) based on it:
 
 | Tile class | Result | Mechanic | Confidence |
 |---|---|---|---|
-| `$08` | Calls `$5d40` (quest-type table), then transitions state | **Stairs** | Confirmed (reuses the already-verified floor-depth routine) |
+| `$08` | Calls `$5d40` (quest-type table), then transitions state | **Stairs** | Confirmed (reuses the already-verified floor-depth routine). Note: the raw tile that actually maps to this class is `$11` (**Dungeon exit/Door**), not the visually-named "stairs down" tile `$10` - see "Where the raw tile → class mapping actually lives" below |
 | `$0a` | Jumps into the item-pickup code | **Item/chest pickup** | Confirmed (see [Item System](Item-System) and chest flow below) |
 | `$0b` | Calls `$408a` | **Warp** (see below) | Plausible, not dynamically tested |
-| `$07` | Sets state `3` | Unidentified | Open |
-| anything else | Sets state `4` | Normal walkable floor | — |
+| `$07` | Sets state `3` | The handler itself just resets `$c125` to idle and sets `$c10a=1`; triggered by raw tile `$10` (**Stairs down**) - see "Where the raw tile → class mapping actually lives" below | Partially resolved - what `$c10a=1` then gates elsewhere is still open |
+| anything else | Sets state `4` | No special action here. Not a walkability claim - walls (`$80` masks to `$00`), lava (`$02`), and the confirmed-solid pillar body (`$05`) all land in this same row too (see below) | — |
+
+### Where the raw tile → class mapping actually lives
+
+`Call_000_2ef1` computes a "tile class" with a flat lookup, not a chain of comparisons: for
+a raw tile byte with bit 7 clear (plain terrain, not an item/chest overlay), `class =
+ROM[$2d8b + raw]` (bank 0, fixed at file offset `$0000`-`$3fff`, so readable directly out of
+`src/game.gb` with no bank-switch math needed).
+
+In *this specific dispatcher* (bank 0 `$3696`, not `$3698` - confirmed by reading the raw ROM
+bytes directly, since mgbdis misdecodes the few bytes right before it), the class value only
+changes anything for the four specific numbers (`$07`/`$08`/`$0a`/`$0b`) it branches on -
+everything else falls through to the same "anything else" row regardless of its exact
+number, so two tiles sharing a class aren't necessarily identical *with respect to this
+dispatcher* specifically (other `$c241` readers elsewhere, e.g. `Call_000_3610`'s own tail
+which tests bit 7 of the unmasked class `$c241` instead, or
+`Call_000_35ef_CheckClosedChestAhead`'s `cp $89`, make
+further distinctions outside this table's scope). Concretely: raw `$20` (**Warp**) → class
+`$0b`; raw `$11` (**Dungeon exit/Door**) →
+class `$08`; raw `$10` (**Stairs down**) → class `$07` - the same "sets state `3`" row this
+dispatcher table lists, which turns out to just reset `$c125` to idle and set `$c10a=1` (see
+[Open Questions](Open-Questions) for what `$c10a` might gate elsewhere); raw `$0e` (**Hole**,
+walkable with fall damage) and raw `$1e` (confirmed-solid pillar body) both → class `$05`
+despite one being walkable and the other not; raw `$19`/`$1b` (confirmed lethal) and `$1a`
+(same texture cluster, untested) all → class `$02`, also outside the four dispatched
+classes. The `$05`/`$02` cases
+are a concrete reminder that a shared class number alone doesn't settle walkability in this
+dispatcher - that's gated by a separate check this page hasn't fully located (see "Movement
+collision, partially traced" below).
+
+Still a cheap way to rule out the four *specific* mechanics this dispatcher special-cases
+(floor-depth transition, item pickup, warp, and the idle-reset-plus-`$c10a=1` state `3`) for
+an untested tile, just not a walkability oracle on its own.
 
 ## Chest/item pickup flow
 
@@ -215,7 +247,7 @@ points away from the room, towards the top-left).
 | `$1b` | **Bridge pillar/pier** - the support structure poking up out of the lava that a walkable bridge deck tile sits on top of; always directly below a deck tile, never itself walkable | Confirmed live (user-clarified the role; the movement test's instant-HP-wipe is consistent: stepping where the pillar is means missing the deck and falling in) |
 | `$11` | **Dungeon exit (Door)** - see "Dungeon exit" below | Confirmed (user-reported, independently corroborated) |
 | `$24` | **Secret-passage opening** - the tile revealed once a hidden wall has been bumped and the ~64-tick delay elapses (see "The secret-passage mechanic" below) | Confirmed (user-reported) |
-| `$25` | **Ruled out** as a secret-passage transition tile - letting the countdown run to completion against the savestate where it was found, `$c125` returned to idle (`1`) but the cell never changed from `$25`, and `$c20f` was `0` the entire time (no passage was actually pending in that room). `$c125=23` was apparently entered for some other/degenerate reason here. Meaning still unidentified | Open - the "?" bubble seen on screen in that savestate is now unexplained too |
+| `$25` | **Ruled out** as a secret-passage transition tile live (letting the countdown run to completion, the cell never changed and `$c20f` was `0` throughout - no passage was actually pending in that room). The raw→class table rules out the other three dispatched mechanics too: `$25` → class `$00`, not the stairs-type (`$07`/`$08`), item (`$0a`), or warp (`$0b`) class. Tracing the actual state-23 trigger (see "The secret-passage mechanic" below) additionally found its only known entry path is a **position match against the room-link table, independent of the tile underfoot** - implying (not re-verified against this specific savestate) that the earlier "?" bubble/state 23 entry here was a position coincidence, not caused by `$25` | Resolved - not a stairs/item/warp class; plausibly unrelated to `$25` itself, but still a hypothesis (see below for the trace and the unreconciled `$c20f=0` tension) |
 | `$1a` | Same dense wavy texture field as the confirmed Lava/pillar room (`$1b`/`$15`/`$16`/`$19`) - another tile in that same cluster | Plausible, same room family as the confirmed Lava, untested individually |
 | `$15`, `$16`, `$17` | **Bridge deck** - the walkable crossing surface of the lava bridge, which `$1b` (the pillar/pier) sits below | Confirmed live - stepped onto each individually, no HP loss |
 | `$19` | **Lava field** (same texture as `$1b`) - lethal; once stepped on, movement input stops registering and HP drains to `0` (not escapable) | Confirmed live (twice) - stood on it by accident both times, HP drained `10`→`0`, game over |
@@ -351,18 +383,21 @@ State 23's handler (`$3e89`, the `$c125` jump table's 24th entry, renamed
 
 - `$c263` is reloaded with `$10` and counted down each pass - this is the short pause the
   player feels before the wall actually opens.
-- `$c20f` is a **per-room bitmask, one bit per cardinal direction**, marking which wall
-  face(s) still have an undiscovered secret passage. Confirmed live: bumping the south wall
-  set bit 2 (`$c20f = 0b0100`).
+- `$c20f` is a **bitmask, one bit per cardinal direction**, marking which wall face(s) have
+  an undiscovered secret passage *at the position just bumped* (see below - it turns out to
+  be recomputed fresh each time, not a persistent per-room flag set once at init). Confirmed
+  live: bumping the south wall set bit 2 (`$c20f = 0b0100`).
 - Depending on which bit is set, the dispatcher jumps to one of four per-direction handlers
   (renamed `Jump_000_3eae_SecretPassageDir0` .. `Jump_000_3f2d_SecretPassageDir3`, for bits
   0-3). Confirmed live: bit 2 → `Jump_000_3ed9_SecretPassageDir2`.
-- Each handler **permanently clears its bit** in `$c20f`, looks up the linked neighbor room
+- Each handler clears its bit in `$c20f` for this pass, looks up the linked neighbor room
   through the same `$206b` room-link word table the warp mechanic uses, and sets the
   mirrored bit in that neighbor room's own header - so the passage is now open from both
   sides and never needs re-discovering. The matching helpers were renamed
   `Call_000_3f56_FinalizeSecretPassageDir0` / `..Dir1` (`Call_000_3fa3`) / `..Dir2`
-  (`Call_000_3f7c`) / `..Dir3` (`Call_000_3fc9`).
+  (`Call_000_3f7c`) / `..Dir3` (`Call_000_3fc9`). The actual long-term "already discovered"
+  state must live in the room header `$206b` points to, not in `$c20f` itself, since `$c20f`
+  gets overwritten fresh on the next bump anyway (see below).
 - If no bit is set (nothing left to discover that way), it falls back to the normal
   state 0/1 idle handling.
 - The opening left behind once the wall is gone: user-reported as raw terrain `$24` (see
@@ -375,9 +410,50 @@ scratch room-index register `$c262` → `2` (the destination room), then `$c125`
 the description exactly: appears as a solid wall with a warning icon, then simply opens after
 walking into it.
 
-Not tracked down: the exact render routine for the three-tile-wide "?" warning bubble itself,
-and how/when `$c20f`'s bits get set in the first place (room init data vs. some other
-precondition).
+**How `$c20f`'s bits actually get set (found, partially):** not room-init data as originally
+guessed - traced one concrete path that recomputes it. On directional input (`$c512` = `$1`-
+`$4`, one of the four move-attempt entries in `Call_000_33f5`'s own small table at `$33f9` -
+entry `$0` → `$3577`, clears `$c126` for idle, and entry `$5` → the `$3696` current-tile
+dispatcher above, not traced here) the engine stages a candidate
+move, then tries, in order: a monster-ahead check (`Call_000_35ab`) and a closed-chest-ahead
+check (`Call_000_35ce`) - each one fully handles the move itself
+(attack-target select / chest select) and stops here if it applies. Only if *neither*
+applies does `Call_000_3610` run, which first resolves the staged cell's tile class, then
+calls `Call_000_364a` (bank 0 `$364a`). `Call_000_364a` loads the current room's 4-direction
+link-coordinate table (the same `$206b` ROM pointer table the warp/passage-open mechanic
+reads from) and, via `Call_000_3688`, compares the staged target position (`$c50b`/`$c50c` -
+confirmed to be the staged move target: the `$c126=2` handler copies these same registers
+wholesale into the live `$c500`-`$c504` position at `$34a4`-`$34bf`) against each of the 4
+stored coordinate pairs, setting the matching bit in `$c20f` whenever one matches. If at
+least one bit matched, `$c126` is set to `$0d` - confirmed via the bank-0 `$33d9`
+computed-jump table (entry 13 → `$3562`; this table's decode is corroborated independently
+by entry 8 → `$351a`, exactly matching the pre-existing `Jump_000_351a_EnterGoldPickupPopup`
+label from the `$c126==8` gold-pickup comment elsewhere on this page) - which calls
+`Call_000_00d9` with `$4b` (the same helper used for other `$c125` transitions above, not
+independently confirmed as specifically a sound effect), sets `$c125=$17` (state 23), and
+reloads the `$c263` delay; `Call_000_3610` then returns immediately, skipping its own normal
+tile-class-based move routing for that step. Grepping banks 0-1 for other code that writes
+`$c126=$0d` or `$c125=$17` found none - this looks like the only entry path into state 23 in
+those two banks, not exhaustively checked against the remaining six.
+
+Since `Call_000_364a` returns immediately (`ret z`, before touching `$c126`) whenever *no*
+bit matched, reaching state 23 through this path requires `$c20f` to have been nonzero at
+that moment - which is in tension with the `$25` savestate's own recorded observation
+("`$c20f` was `0` throughout"). Two ways to reconcile, neither checked yet: the observation
+started after something already cleared it that same pass, or a different entry path exists
+that this grep missed. **This specific check is keyed on position, not on the raw terrain
+byte at that cell** either way - so the `$25`-tile case entering state 23 is still plausibly
+unrelated to `$25` itself, but, given the `$c20f=0` tension above, this is a hypothesis
+pointing at the right mechanism, not a confirmed explanation - re-loading that savestate and
+comparing its staged position directly against the room's `$206b`-pointed link data would
+settle it; not yet done. Separately still open: why a real match (if one occurred) didn't
+resolve into an actual room link - the per-direction finalize handlers have further internal
+branches not fully traced, and any "already discovered" persistence must live in the room
+header `$206b` points to, not in `$c20f` itself, which this path overwrites on every attempt,
+a residual mystery about that one room's link-table contents, no longer about tile `$25`
+itself.
+
+Not tracked down: the exact render routine for the three-tile-wide "?" warning bubble itself.
 
 ## Darkness / torch visibility
 
