@@ -245,3 +245,21 @@ reading all 86 contexts, but its positive ("TABLE") verdicts were right only 1 t
 every one of them still needed the same manual `mg_starts`/entry-distinctness verification
 as every other strategy here before being trusted. The remaining 85 open sites (86 minus
 the one now-confirmed `$79bd`) stay open questions, not findings.
+
+### Spot-checking the "near a `db $NN` marker" heuristic itself
+
+The 55%-near-garbage-marker figure above is itself only a heuristic, so a sample of it was
+hand-verified rather than taken on faith: a diverse spread of 12 sites, chosen across six
+different banks (`$416d`/`$4b66`/`$59fa` in bank 2, `$4040` in bank 3, `$5fd2`/`$621a`/
+`$7069` in bank 4, `$5026` in bank 5, `$43ec`/`$6d66` in bank 6, `$578d`/`$7f94` in bank 7),
+were read by hand the same way as every confirmed finding above. All 12 show the same
+tell: dense runs of other `db $NN` invalid-opcode markers and/or clustered unrelated `rst`
+opcodes nearby, short repeating byte patterns (e.g. `ld b, c` / `ld b, d` alternating for
+many bytes straight), or both - none decode to a plausible small number of distinct,
+in-range table entries followed by code that resumes making sense, the structural bar every
+confirmed table above clears. Combined with 4 sites in this same "near a marker" group that
+were already independently confirmed as false positives while building strategy 3 above
+(`$4c8b`, `$6799`, `$7254`, `$4b02`), that's 16 of the 105 (~15%) directly hand-verified as
+garbage with zero counterexamples found - reasonable empirical support for trusting the
+heuristic on the rest, though it remains a heuristic, not a per-site proof, for the other
+89.
