@@ -267,28 +267,19 @@ fastest way to contribute.
   found Orb-quest savestate showed `$c16d=1` matching its confirmation scroll text ("search
   for 1 orb"), and a Fairy-quest savestate showed `$c170=1` matching its "0/1" HUD readout.
   See [Quest System](Quest-System).
-- **The actual code that writes the resolved quest target into `$c16b`/`$c16d`/`$c16e`/
-  `$c170` at quest start**: searched further and ruled out two more false leads. First, a
-  literal `$6e1c` operand in bank 0 that turned out to belong to a sound-engine routine with
-  bank 4 paged in, unrelated to the bank 2 quest table. Second - and more substantial -
-  `Call_001_6169` (bank 1 `$6169`), the only place that loads these four addresses into `de`
-  at all (via a per-quest-type `rst RST_00` jump table), was fully traced and turns out to
-  only *read* them to build the initial HUD digit tiles, not write them - see
-  [Quest System](Quest-System) "One promising lead ruled out". Still not found - these four
-  addresses are never written via a literal store anywhere in bank 0/1, only ever read (for
-  HUD display). Must happen through a fully computed/indirect write not yet isolated, and
-  apparently not through `Call_001_6169` either. Needs a savestate right at quest start with
-  a memory-write watchpoint on these four addresses.
-  **Static search now exhausted further:** grepped every one of the 8 ROM banks for any
-  literal operand matching `$c16b`/`$c16d`/`$c16e`/`$c170` (the targets) or
-  `$6e00`/`$6e10`/`$6e1a`/`$6e24`/`$6e2e` (the bank 2 header/tables themselves) - the only
-  hits anywhere are the already-known `Call_001_6169` read-only path. The RST-table scanner
-  (`tools/find_misdecoded_regions.py`) doesn't flag that bank 2 region as a dispatch site
-  either, and the handful of `Call_000_04b7` (bank 2 switch) callers that land near
-  `$6d00`-`$6fff` all resolve to the unrelated item-pool/weight-template tables (`$6d4e`,
-  `$6da6`). So the write genuinely isn't reachable through any literal address anywhere in
-  the disassembly - it must be a fully runtime-computed destination, meaning this is now a
-  live-watchpoint-only question, not a remaining static-analysis gap.
+- ~~**The actual code that writes the resolved quest target into `$c16b`/`$c16d`/`$c16e`/
+  `$c170` at quest start**~~ — resolved live (gearboy-mcp session, write-breakpoints on all
+  four addresses, hit on the very first quest start after boot): bank 0 `$1044`-`$1045`
+  (`LD A,(HL)` / `LD (DE),A`, reached from `Call_000_05de`), with both operands resolved
+  through chained indirect pointer lookups (quest-type-indexed header at `$6dfc`-`$6e0f` →
+  per-type value table `$6e10`/`$6e1a`/`$6e24`/`$6e2e` indexed again by quest level; a
+  separate `RST $00` dispatch at `$082c` on a selector byte at `$c14f` sets the destination
+  `DE`) - exactly why no literal operand search ever found it. See
+  [Quest System](Quest-System) for the full trace. Confirmed end-to-end for a Level-2 Fairy
+  quest (`$c170` written to `02`, matching the table). Only `$c170` was written during that
+  run - `$c16b`/`$c16d`/`$c16e` saw no write, consistent with each quest type only touching
+  its own target address. Still open: the exact per-quest-type meaning of the `$c14f`
+  selector byte wasn't individually decoded for the other three quest types.
 - **A second, independent per-floor "bonus feature" system** (`$c271`-`$c27a`, distinct from
   the known `$c300` object table): found and structurally traced (see
   [Dungeon Mechanics](Dungeon-Mechanics) "A second, separate per-floor 'bonus feature'
