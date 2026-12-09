@@ -5,19 +5,19 @@ instructions, so inline jump tables placed directly after a computed jump appear
 bogus code in the listing. The detection rule is structural: `rst RST_00` is by project
 convention always a computed-jump trampoline, so no fallthrough execution is possible and
 every byte following it is guaranteed to be table data rather than instructions - but the
-table's actual *length* still needs figuring out, and that turned out to need three
+table's actual *length* still needs figuring out, and that turned out to need four
 different techniques (see "Methodology and limitations" below). This is not a new finding
 about individual game mechanics but a tooling inventory: it records where the current
 disassembly is known to be wrong, primarily to warn future disassembly work away from
 these regions so they get annotated as data instead of being "fixed" as code during
 routine cleanup. Regenerate the list with `tools/find_misdecoded_regions.py` after any
 structural change to the disassembly rather than editing it by hand - it self-tests
-against five hand-verified cases below and checks that no two reported regions overlap on
+against hand-verified cases below and checks that no two reported regions overlap on
 every run, refusing to print a scan if either check fails.
 
 ## Results
 
-Across all eight ROM banks, `rst RST_00` occurs 291 times. 101 of those resolve to a
+Across all eight ROM banks, `rst RST_00` occurs 291 times. 103 of those resolve to a
 table size the script can actually stand behind:
 
 | Confidence | Regions | Bytes | What it means |
@@ -25,19 +25,20 @@ table size the script can actually stand behind:
 | Mask-bound | 25 | 212 | The preceding instruction is `and $NN`, so the dispatch index can only be one of NN+1 values - an upper bound on entry count, confirmed against the forward decode (see below) rather than taken at face value, since the real table can end earlier. Also matches when exactly one `A`-preserving instruction (`pop bc`/`pop de`/`pop hl`, or a plain store of `A` to memory) sits between the `and $NN` and the `rst RST_00` - see "Methodology and limitations" below. |
 | Forward-resolved | 63 | 760 | No mask available; the table's own decoded entries point at exactly where it ends (works when handlers are laid out right after the table). |
 | State-signal-resolved | 13 | 178 | No mask, and the forward decode above never lands on a confirmed boundary either; the instruction right before `rst RST_00` is `ld a, [$cNNN]` (this project's other hard, unambiguous dispatch-on-a-known-state-variable convention), and every decoded target re-syncs with mgbdis's own reported instruction boundaries within at most two hand-decoded instructions - see "Methodology and limitations" below. |
-| **High-confidence total** | **101** | **1150** | |
-| Unresolved (needs manual review) | 190 | - | No decoded word ever looked like a plausible address at all, and there's no `ld a, [$cNNN]` read before the `rst RST_00` to even attempt the state-signal strategy. 105 of these 190 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
+| Label-boundary-resolved | 2 | 16 | No mask, no state signal; a strict exact-instruction-boundary walk of 2+ sufficiently distinct entries lands exactly on an address mgbdis gave its own externally-referenced label (`call`/`jp`/`jr`-targeted from elsewhere in the file) - independent proof real code resumes there. See "Methodology and limitations" below. |
+| **High-confidence total** | **103** | **1166** | |
+| Unresolved (needs manual review) | 188 | - | No decoded word ever looked like a plausible address at all, and neither the state-signal nor the label-boundary strategy could confirm a boundary either. 104 of these 188 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
 
 Per-bank breakdown (high-confidence only):
 
 | Bank | Regions | Bytes |
 |---|---|---|
 | `bank_000` | 39 | 446 |
-| `bank_001` | 61 | 696 |
+| `bank_001` | 63 | 712 |
 | `bank_002` | 0 | 0 |
 | `bank_003` | 1 | 8 |
 | `bank_004`-`bank_007` | 0 | 0 |
-| **Total** | **101** | **1150** |
+| **Total** | **103** | **1166** |
 
 Three regions were already identified and documented individually, by hand, before this
 scan existed: the quest-target-write dispatch at bank 1 `$6199` (see
@@ -223,13 +224,8 @@ and 3 TABLE verdicts, which manual verification split three ways:
   table even though several of those repeated values happen to coincidentally land on real
   instruction starts (so simple "does this resync?" checks alone aren't enough; a real
   table's entries are supposed to be meaningfully distinct per dispatch index).
-- **bank_001 `$7a19`** - rejected. Its first 4 decoded words do look distinct and do all
-  land on real instruction starts (`$45be`/`$45b0`/`$45cc`/`$45da`), but the mask math
-  doesn't check out (the dispatch value is `inc a`'d *after* an `and $03`, meaning a real
-  5th table entry should exist for the now-possible index 4 - but the next word is out of
-  bank range) and the bytes immediately after the "table" (`db $fd`, a few more
-  nonsense instructions) don't resume as sensible code the way every confirmed table's
-  does. Coincidence, not a real trampoline.
+- **bank_001 `$7a19`** - initially rejected here, then corrected (see the next section
+  below) once the actual function structure made clear it's real.
 - **bank_001 `$79bd`** - confirmed real. `and $03` / `pop hl` / `rst RST_00`: the `pop hl`
   provably doesn't touch `A`, so the mask bound (4 entries) still applies even though it's
   not the instruction immediately before the `rst`. Its 4 entries point backward to
@@ -241,10 +237,41 @@ and 3 TABLE verdicts, which manual verification split three ways:
   high-confidence total from 100/1142 to 101/1150 bytes above.
 
 Net lesson: the OpenRouter pass was useful exactly as a cheap first filter to avoid hand-
-reading all 86 contexts, but its positive ("TABLE") verdicts were right only 1 time in 3 -
-every one of them still needed the same manual `mg_starts`/entry-distinctness verification
-as every other strategy here before being trusted. The remaining 85 open sites (86 minus
-the one now-confirmed `$79bd`) stay open questions, not findings.
+reading all 86 contexts, but its positive ("TABLE") verdicts needed the same manual
+`mg_starts`/entry-distinctness verification as every other strategy here before being
+trusted - and even that manual verification got one of the three wrong on the first pass
+(see below).
+
+### A fourth strategy, and a self-correction: `$7a19`/`$7a22`
+
+A second OpenRouter batch was run over the 85 still-open sites (86 minus `$79bd`) for a
+second opinion; 88 of 89 came back GARBAGE, and exactly one came back TABLE: bank_001
+`$7a22` - the same site right after the already-rejected `$7a19`. Reading its actual
+function context (not just the raw bytes) settled both at once: mgbdis's listing has
+`Jump_001_7a19`/`jr_001_7a19` as a real label, reached by a `jr` and a `jp` from elsewhere
+in the file; its table (4 entries: `$45be`/`$45b0`/`$45cc`/`$45da`) ends exactly at
+`Call_001_7a22`, which is itself `call`ed once from `$79f7`. `Call_001_7a22`'s entire body
+is a single-byte `rst RST_00` - a reusable dispatch *stub*, called with a pre-set `A` the
+way `Call_001_7a22` is - and its own table (4 entries: `$45ef`/`$45e8`/`$45f6`/`$45fd`)
+ends exactly at `Call_001_7a2b`, which is `call`ed four separate times from elsewhere.
+Both boundaries are proven by mgbdis's own call graph, not by guesswork - which means the
+earlier verdict rejecting `$7a19` (because the bytes right after its table didn't look
+like sensible code) was simply wrong: those bytes are `Call_001_7a22`'s *own* one-byte
+body plus its table, not nonsense, and I'd stopped looking one table too early.
+
+This is strong enough, and general enough, to be worth a fourth scanner strategy
+(`label_boundary_resync`): walk forward requiring every entry to land on an *exact*
+`mg_starts` address (no 2-hop fallback, since there's no explicit dispatch signal to gate
+on here), and stop - even if a coincidentally-valid word would let the walk continue
+further, which it does here by one more entry (`$41fa` also happens to be a real
+instruction start elsewhere in the bank) - the moment the address right after an entry is
+itself an externally-referenced label. A degenerate-repeat guard (reject if any single
+entry value makes up more than half of all decoded entries) keeps this from re-catching
+the `$789e` false positive above. Across the whole ROM this only ever fires for these two
+sites - a small win in volume, but both are about as solidly proven as any mask-bound
+table, and it moved the high-confidence total from 101/1150 to 103/1166 bytes above.
+
+The remaining 84 open sites (85 minus `$7a19`) stay open questions, not findings.
 
 ### Spot-checking the "near a `db $NN` marker" heuristic itself
 
@@ -259,7 +286,15 @@ many bytes straight), or both - none decode to a plausible small number of disti
 in-range table entries followed by code that resumes making sense, the structural bar every
 confirmed table above clears. Combined with 4 sites in this same "near a marker" group that
 were already independently confirmed as false positives while building strategy 3 above
-(`$4c8b`, `$6799`, `$7254`, `$4b02`), that's 16 of the 105 (~15%) directly hand-verified as
-garbage with zero counterexamples found - reasonable empirical support for trusting the
-heuristic on the rest, though it remains a heuristic, not a per-site proof, for the other
-89.
+(`$4c8b`, `$6799`, `$7254`, `$4b02`), that's 16 of the then-105 (~15%) directly
+hand-verified as garbage with zero counterexamples found at the time - reasonable empirical
+support for trusting the heuristic on the rest, though it remains a heuristic, not a
+per-site proof, for the others.
+
+One real counterexample has since turned up, though: `$7a22` (see the fourth-strategy
+section above) sat only 7 bytes from a `db $fd` marker at `$7a29` and would have been
+bucketed as "probably garbage" by this same heuristic - but it's a confirmed real
+dispatch stub. The marker there belongs to an *adjacent*, genuinely non-code region, not
+to `$7a22`'s own table; proximity to a marker is corroborating evidence, not proof, and
+this is the one site among the ~104 remaining in this bucket now known for certain to be a
+real table despite it. Treat the heuristic accordingly.
