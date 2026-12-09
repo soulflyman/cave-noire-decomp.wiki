@@ -35,15 +35,13 @@ fastest way to contribute.
 - ~~**Lava**~~ — confirmed live by movement test: raw tile `$1b` zeroes `wPlayerHP` in a
   single step and drops the main dispatcher into the death/floor-transition state cluster,
   reproduced twice independently. See [Dungeon Mechanics](Dungeon-Mechanics) "Lava -
-  confirmed live". Two neighboring values (`$15`, `$19`) in the same tile field are very
-  likely also Lava but untested individually.
-- **Candidate Bridge deck tiles `$16`/`$17`** (and `$15`'s exact role): resolved that `$1b`
-  is the bridge's pillar/pier graphic (user-clarified - sits in the lava, directly below a
-  deck tile, not walkable itself; see [Dungeon Mechanics](Dungeon-Mechanics) "Lava"). Still
-  open: which of `$15`/`$16`/`$17` is the actual walkable deck vs. more pillar/support art -
-  every direct path from the one tested savestate's spawn crosses `$1b` first, so none of
-  these have been individually movement-tested yet. Needs a different savestate/room, or a
-  way to approach from the opposite side, to test them without dying on `$1b` first.
+  confirmed live". `$19` is confirmed live as the same lethal lava field (stood on it by
+  accident twice, HP drained `10`→`0` both times); `$1a` is the same texture cluster but
+  still untested individually.
+- ~~**Candidate Bridge deck tiles `$15`/`$16`/`$17`**~~ — resolved live via Gearboy play:
+  all three are confirmed walkable bridge-deck tiles (stepped onto each, no HP loss), while
+  `$1b` remains the separate pillar/pier graphic the deck sits on top of (never itself
+  walkable). See [Dungeon Mechanics](Dungeon-Mechanics) "Lava".
 - **`$18`/`$1e` (pillar-looking tiles)**: movement test was inconclusive - an adjacent
   monster's attack-targeting state corrupted the position reading mid-test (see
   [Dungeon Mechanics](Dungeon-Mechanics) "`$c125` movement-substates", state `22`). Needs a

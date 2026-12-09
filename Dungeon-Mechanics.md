@@ -217,9 +217,8 @@ points away from the room, towards the top-left).
 | `$24` | **Secret-passage opening** - the tile revealed once a hidden wall has been bumped and the ~64-tick delay elapses (see "The secret-passage mechanic" below) | Confirmed (user-reported) |
 | `$25` | **Ruled out** as a secret-passage transition tile - letting the countdown run to completion against the savestate where it was found, `$c125` returned to idle (`1`) but the cell never changed from `$25`, and `$c20f` was `0` the entire time (no passage was actually pending in that room). `$c125=23` was apparently entered for some other/degenerate reason here. Meaning still unidentified | Open - the "?" bubble seen on screen in that savestate is now unexplained too |
 | `$1a` | Same dense wavy texture field as the confirmed Lava/pillar room (`$1b`/`$15`/`$16`/`$19`) - another tile in that same cluster | Plausible, same room family as the confirmed Lava, untested individually |
-| `$15`, `$16` | User-reported as **part of the lava-crossing bridge** alongside `$1b` - possibly a reusable "crossing" tile set also used for other hazard types (water, chasm) if it isn't a multi-layer composite | Reported; which of these is the actual walkable deck (vs. more pillar/support art) isn't individually live-tested yet |
-| `$19` | Lava field (same texture as `$1b`) | Plausible, untested individually |
-| `$17` | Visually distinct double-tile strip breaking up the `$15`/`$19`/`$1b` wavy texture - candidate **Bridge** deck (manual: "you can walk across it normally") | Unconfirmed - every direct approach path from the one tested savestate's spawn point crosses the lethal `$1b` first, so this couldn't be reached without dying; needs a different savestate/approach angle |
+| `$15`, `$16`, `$17` | **Bridge deck** - the walkable crossing surface of the lava bridge, which `$1b` (the pillar/pier) sits below | Confirmed live - stepped onto each individually, no HP loss |
+| `$19` | **Lava field** (same texture as `$1b`) - lethal; once stepped on, movement input stops registering and HP drains to `0` (not escapable) | Confirmed live (twice) - stood on it by accident both times, HP drained `10`→`0`, game over |
 | `$18`, `$1e` | A paired column/pillar decoration (`$18` cap, `$1e` body) seen forming two vertical architectural strips in an `autowalker.py`-found room | Test inconclusive - an adjacent monster's attack-targeting state (`$c125=22`, see below) corrupted the player-position reading mid-test; needs a retest without a monster nearby |
 | `$20` | **Warp tile** - see "Warp" below for the live confirmation (raw byte, not just the resolved tile-class `$0b`) | Confirmed live |
 | `$23` | Sits inside a small alcove, approached by walking across several `$09`-valued cells before bumping into a wall (`$c125=7`) one cell short of it | Secret-passage mechanism ruled out directly (`$c20f=0` for this room - nothing to discover) - see the collision caveat right below the table for why this block is actually more interesting than `$23` itself |
@@ -240,12 +239,11 @@ deck sits on top of - so it's always directly below a walkable bridge tile, not 
 the bridge deck itself occupies. Stepping where a pillar is (rather than the deck resting on
 it) means missing the bridge and falling into the lava, which is exactly consistent with the
 confirmed-lethal movement test - both reports were correct, just describing different parts
-of the same structure. The room's actual walkable deck tiles are still unconfirmed - `$16`/
-`$17` are the leading candidates (a visually distinct strip breaking up the `$1b`/`$15`/`$19`
-wavy texture), but every direct path to them from the one tested savestate's spawn point
-crosses `$1b` first. Needs either a different savestate/approach angle, or a deliberate test
-standing one tile further back and single-stepping onto `$16`/`$17` specifically without
-touching `$1b` on the way.
+of the same structure. **Resolved live (Gearboy session):** `$15`, `$16`, and `$17` are all
+confirmed walkable bridge-deck tiles - each was stepped onto individually with no HP loss.
+They're most likely different deck-segment graphics (straight run vs. the piece directly
+over a pillar vs. an end/corner piece) rather than one being deck and the others decoration,
+but which is which visually hasn't been pinned down further than that.
 
 #### A collision caveat: `$09` is not reliably "wall" on its own
 
