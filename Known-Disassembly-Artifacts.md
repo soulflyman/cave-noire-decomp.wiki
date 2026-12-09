@@ -27,7 +27,8 @@ table size the script can actually stand behind:
 | State-signal-resolved | 13 | 178 | No mask, and the forward decode above never lands on a confirmed boundary either; the instruction right before `rst RST_00` is `ld a, [$cNNN]` (this project's other hard, unambiguous dispatch-on-a-known-state-variable convention), and every decoded target re-syncs with mgbdis's own reported instruction boundaries within at most two hand-decoded instructions - see "Methodology and limitations" below. |
 | Label-boundary-resolved | 2 | 16 | No mask, no state signal; a strict exact-instruction-boundary walk of 2+ sufficiently distinct entries lands exactly on an address mgbdis gave its own externally-referenced label (`call`/`jp`/`jr`-targeted from elsewhere in the file) - independent proof real code resumes there. See "Methodology and limitations" below. |
 | **High-confidence total** | **103** | **1166** | |
-| Unresolved (needs manual review) | 188 | - | No decoded word ever looked like a plausible address at all, and neither the state-signal nor the label-boundary strategy could confirm a boundary either. 104 of these 188 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
+| Contained (not an independent site) | 1 | - | This rst site's own address falls *inside* another rst site's already-resolved table - it's a data byte that happens to equal `RST_00`'s opcode (`$c7`), not a second trampoline, so it isn't a real open question at all. Not counted in the total above (its bytes are already counted by the table containing it) and no longer counted as unresolved either - see "Methodology and limitations" below. |
+| Unresolved (needs manual review) | 187 | - | No decoded word ever looked like a plausible address at all, and neither the state-signal nor the label-boundary strategy could confirm a boundary either. 104 of these 187 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
 
 Per-bank breakdown (high-confidence only):
 
@@ -298,3 +299,32 @@ dispatch stub. The marker there belongs to an *adjacent*, genuinely non-code reg
 to `$7a22`'s own table; proximity to a marker is corroborating evidence, not proof, and
 this is the one site among the ~104 remaining in this bucket now known for certain to be a
 real table despite it. Treat the heuristic accordingly.
+
+### A spurious category found while triaging the 84 fully-open sites: "contained" sites
+
+The 84 fully-open sites (105 near-garbage minus the 16+1 hand-verified, 191 minus 86 minus
+... - see above for the running tally) were run through a third OpenRouter batch the same
+way as the previous two: 82 GARBAGE, 2 TABLE. One of the two TABLE verdicts was
+`$789e` again - the *same* confirmed false positive from the first batch, re-flagged by a
+fresh call for the same wrong reason (its degenerate, mostly-repeated entries), which is
+exactly the "don't trust a positive verdict without independent proof" lesson from before,
+holding up a second time with an independent query.
+
+The other, bank 1 `$70c3`, turned out to be a different problem entirely, not a real table
+and not garbage either: it's the very first *data byte* of the table belonging to the
+immediately preceding, already-resolved site at `$70c2` (`rst RST_00 at $70c2 -> table
+$70c3-$70c7`, mask-bound). Because that data byte's value happens to also be `$c7`
+(`RST_00`'s own opcode), mgbdis decodes it as yet another `rst RST_00` instruction and the
+scanner picked it up as its own, separate, unresolved site - when it's simply one byte
+already accounted for by `$70c2`'s table. This is a structural scanner gap, not a one-off:
+any already-resolved table whose bytes happen to contain a `$c7` will spawn exactly this
+kind of phantom "unresolved" site. Checking all 188 (then-current) unresolved sites against
+every already-resolved table's byte range found exactly one instance of this in the whole
+ROM (`$70c3`), now fixed in `find_misdecoded_regions.py`: `find_rst_table_regions`
+reclassifies any "unresolved" site whose own address falls inside another site's resolved
+range as `"contained"` - counted separately, excluded from both the high-confidence total
+(its bytes are already counted by the table containing it) and the unresolved count. This
+moved unresolved from 188 to **187** without changing the high-confidence total at all.
+
+The remaining 83 (84 minus `$70c3`) GARBAGE-triaged sites were not individually hand-
+verified beyond the LLM signal - same "triage, not finding" caveat as every batch above.
