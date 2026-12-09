@@ -219,7 +219,7 @@ points away from the room, towards the top-left).
 | `$1a` | Same dense wavy texture field as the confirmed Lava/pillar room (`$1b`/`$15`/`$16`/`$19`) - another tile in that same cluster | Plausible, same room family as the confirmed Lava, untested individually |
 | `$15`, `$16`, `$17` | **Bridge deck** - the walkable crossing surface of the lava bridge, which `$1b` (the pillar/pier) sits below | Confirmed live - stepped onto each individually, no HP loss |
 | `$19` | **Lava field** (same texture as `$1b`) - lethal; once stepped on, movement input stops registering and HP drains to `0` (not escapable) | Confirmed live (twice) - stood on it by accident both times, HP drained `10`→`0`, game over |
-| `$18`, `$1e` | A paired column/pillar decoration (`$18` cap, `$1e` body) seen forming two vertical architectural strips in an `autowalker.py`-found room | Confirmed live (retest without a monster nearby) - solid, blocks movement with no HP loss, just can't step on it |
+| `$18`, `$1e` | A paired column/pillar decoration (`$18` cap, `$1e` body) seen forming two vertical architectural strips in an `autowalker.py`-found room | Confirmed live - solid, blocks movement with no HP loss, just can't step on it |
 | `$20` | **Warp tile** - see "Warp" below for the live confirmation (raw byte, not just the resolved tile-class `$0b`) | Confirmed live |
 | `$23` | Sits inside a small alcove, approached by walking across several `$09`-valued cells before bumping into a wall (`$c125=7`) one cell short of it | Secret-passage mechanism ruled out directly (`$c20f=0` for this room - nothing to discover) - see the collision caveat right below the table for why this block is actually more interesting than `$23` itself |
 

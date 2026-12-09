@@ -42,10 +42,9 @@ fastest way to contribute.
   all three are confirmed walkable bridge-deck tiles (stepped onto each, no HP loss), while
   `$1b` remains the separate pillar/pier graphic the deck sits on top of (never itself
   walkable). See [Dungeon Mechanics](Dungeon-Mechanics) "Lava".
-- ~~**`$18`/`$1e` (pillar-looking tiles)**~~ — resolved live via Gearboy play, in a retest
-  without a monster nearby: both are solid, blocking movement with no HP loss (`$18` the
-  pillar cap, `$1e` the pillar body). See [Dungeon Mechanics](Dungeon-Mechanics) "`$c125`
-  movement-substates".
+- ~~**`$18`/`$1e` (pillar-looking tiles)**~~ — resolved live: both are solid, blocking
+  movement with no HP loss (`$18` the pillar cap, `$1e` the pillar body). See
+  [Dungeon Mechanics](Dungeon-Mechanics) "`$c125` movement-substates".
 - ~~**`$20`**~~ — confirmed live (gearboy-mcp session, full HP): it's the **Warp** tile.
   Standing on it and pressing A reproduced the already-documented warp mechanic exactly
   (`$c500` 1→2, same floor) - see [Dungeon Mechanics](Dungeon-Mechanics) "Warp".
