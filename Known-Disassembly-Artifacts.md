@@ -28,7 +28,7 @@ table size the script can actually stand behind:
 | Label-boundary-resolved | 2 | 16 | No mask, no state signal; a strict exact-instruction-boundary walk of 2+ sufficiently distinct entries lands exactly on an address mgbdis gave its own externally-referenced label (`call`/`jp`/`jr`-targeted from elsewhere in the file) - independent proof real code resumes there. See "Methodology and limitations" below. |
 | **High-confidence total** | **103** | **1166** | |
 | Contained (not an independent site) | 1 | - | This rst site's own address falls *inside* another rst site's already-resolved table - it's a data byte that happens to equal `RST_00`'s opcode (`$c7`), not a second trampoline, so it isn't a real open question at all. Not counted in the total above (its bytes are already counted by the table containing it) and no longer counted as unresolved either - see "Methodology and limitations" below. |
-| Unresolved (needs manual review) | 187 | - | No decoded word ever looked like a plausible address at all, and neither the state-signal nor the label-boundary strategy could confirm a boundary either. 104 of these 187 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker, i.e. already-obvious non-code garbage that happens to contain a coincidental `$c7` byte - see "Methodology and limitations" below for how that was checked. |
+| Unresolved, all individually hand-verified as garbage | 187 | - | No decoded word ever looked like a plausible address at all, and neither the state-signal nor the label-boundary strategy could confirm a boundary either. 104 of these 187 sit within 12 bytes of an mgbdis-reported invalid-opcode (`db $NN`) marker; the remaining 83 don't. Both subsets (104 + 83 = 187) have since been read by hand in full, not just by heuristic or LLM triage - see "Methodology and limitations" below for the full history. |
 
 Per-bank breakdown (high-confidence only):
 
@@ -456,3 +456,50 @@ query alone would be), but it is still not the same thing as hand-reading the ra
 way every other confirmed finding in this document was checked - the model could in
 principle make the *same* mistake twice given the same input, so this strengthens but does
 not replace the "triage, not finding" caveat for these 71 specific sites.
+
+### All 71 remaining fully-open sites hand-verified: 83/83 complete
+
+The 71 were then read by hand as well, the same way as every other site in this document,
+closing out the "triage, not finding" caveat entirely for the fully-open bucket:
+`$53b4`/`$566a`/`$57c9`/`$58fa`/`$592f`/`$7598`/`$759a`/`$759c`/`$75f8`/`$76fe`/`$7700`/
+`$7702`/`$785b`/`$7f3d` (bank 2); `$6f68`/`$6f74`/`$6f8f`/`$6fa1` (bank 3, confirming they
+belong to the same already-known repeating-5-byte cluster as `$6f62`); `$40eb`/`$42d8`/
+`$42d9`/`$42da`/`$44af`/`$4593`/`$45c6`/`$45c8`/`$4887`/`$496d`/`$4ca1`/`$5e4e`/`$68fa`/
+`$6e52`/`$6e54`/`$6f21`/`$707e`/`$70d9`/`$7a73` (bank 4); `$428c`/`$4b3a`/`$4b49`/`$4f7d`/
+`$4f85`/`$50a7`/`$50af`/`$50e5`/`$5126`/`$5267`/`$568d`/`$5b9a`/`$5cfe`/`$5d3e`/`$5d3f`/
+`$5ffc`/`$60fc` (bank 5); `$71db`/`$72c0`/`$7907`/`$7909` (bank 6); `$5230`/`$5799`/
+`$6ebe`/`$6ebf`/`$6ec2`/`$6ec4`/`$6ec5`/`$6ec9`/`$6eca`/`$6ed2`/`$7260`/`$7513`/`$75ff`
+(bank 7), plus `$789e` (bank 1) one more time, read directly rather than relying on the
+earlier two confirmations. Every one matches an already-named garbage signature; the one
+new thing worth recording is how often sites from this batch turned out to be the *same*
+regions already described elsewhere, just approached from a different address:
+
+- `$6f68`/`$6f74`/`$6f8f`/`$6fa1` (bank 3) are literally the same repeating 5-byte
+  `72 48 39 72 48` block as `$6f62` above - five separate scanner hits inside one single
+  stretch of data, all explained by the one already-named pattern.
+- `$6ebe`/`$6ebf`/`$6ec2`/`$6ec4`/`$6ec5`/`$6ec9`/`$6eca`/`$6ed2` (bank 7) are eight more
+  hits inside the exact same "nine `rst RST_00` opcodes in ~20 bytes" cluster already named
+  for `$6ec1` above - the single densest garbage region found in this whole project,
+  responsible for 9 of the 104+83 total sites across both pools.
+- `$7513`/`$7515` (bank 7, in the near-garbage pool) and `$7522`/`$7524`/`$7539`/`$753b`
+  (also near-garbage) are all one repeating-block cluster; `$75ff` here is immediately
+  adjacent to the already-documented `$75f6`-`$7601` dense cluster in bank 2's near-garbage
+  pool, a mirror-image case in bank 7.
+- `$42d8`/`$42d9`/`$42da` (bank 4) is a three-in-a-row `rst RST_00` run, the same
+  back-to-back-pair/triple pattern already named for `$76b0`/`$76b2`/`$76b4` and
+  `$6abd`/`$6abe` in the near-garbage pool.
+- `$50a7`/`$50af` (bank 5) sit either side of two `call`s to addresses with the exact same
+  low byte reused (`$cd83`, `$b983`) eight bytes apart - another variant of the
+  "implausible/degenerate call target" tell.
+- `$60fc` (bank 5) is preceded by `call nz, $888f`, the identical repeating-digit call
+  target already named for `$607c` in the near-garbage pool - the same garbage data
+  apparently recurs with this exact byte pattern in more than one place in bank 5.
+
+Zero counterexamples in this final batch of 71 (`$789e` is, as always, the one TABLE
+*verdict* among them - but reading the raw bytes directly confirms it's GARBAGE, consistent
+with every prior check of this specific site). **All 83 of the fully-open sites are now
+individually hand-verified as garbage** (12 from the first spot-check round + 71 here).
+Combined with the 104/104 near-garbage sites verified above, every site this scanner left
+open after its four structural resolution strategies - 83 + 104 = 187, i.e. the entire
+unresolved count - has now been individually checked by hand, not just by heuristic or LLM
+triage. Nothing in either bucket remains an unverified signal.
