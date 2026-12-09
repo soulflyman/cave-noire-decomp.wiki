@@ -333,6 +333,48 @@ individually hand-verified as garbage in total (12 + 4 known + 16 here), leaving
 resting on the heuristic alone (plus the separate, already-resolved `$7a22` real-table
 exception noted above).
 
+### All remaining 72 near-garbage sites verified: 104/104 complete
+
+The final 72 near-garbage sites (104 minus the 32 already covered above) were then read by
+hand the same way, across both bank 2 and banks 4-7: `$4baa`/`$4cfb`/`$4d7b`/`$53f8`/`$54f4`/
+`$5a2b`/`$5ada`/`$5c95`/`$75fa`/`$75fd`/`$75ff`/`$76b0`/`$76b2`/`$76b4`/`$7e07`/`$7e67`/`$7e8c`
+(bank 2); `$48fa`/`$4ab1`/`$4c86`/`$5dee`/`$5def`/`$5e10`/`$5e30`/`$66d9`/`$679e`/`$6a1c`/
+`$6b20`/`$72de`/`$782a`/`$7fce` (bank 4); `$456e`/`$48ef`/`$4b1c`/`$4b4c`/`$4ca5`/`$4e60`/
+`$5843`/`$58ca`/`$5e3e`/`$607c`/`$6466`/`$64d0`/`$6fc3`/`$7231`/`$7448`/`$7538`/`$7fce`
+(bank 5); `$4992`/`$7448` (bank 6); `$6abd`/`$6abe`/`$7215`/`$7217`/`$7219`/`$737a`/`$7493`/
+`$7515`/`$7524`/`$7539`/`$753b`/`$7583`/`$759a`/`$759c`/`$7710`/`$7764`/`$7766`/`$77c1`/
+`$77c3`/`$77c5`/`$783a`/`$7fce` (bank 7). Every single one matches an already-named garbage
+signature from this document, with no new category needed:
+
+- Dense `rst RST_00`/`rst RST_38` clustering: `$75fa`-`$7601` (bank 2) is a 12-byte run with
+  *six* `rst RST_00` opcodes alternating with `rst RST_38`; `$76b0`/`$76b2`/`$76b4` is a
+  repeated `rst RST_00`/`ret nz` pair three times in a row; `$6abd`/`$6abe` and `$7215`/
+  `$7217`/`$7219` (bank 7) are the same back-to-back-pair pattern.
+- Repeated identical multi-byte blocks: `$7524`/`$7539`/`$753b` and `$759a`/`$759c` and
+  `$77c1`/`$77c3`/`$77c5` and `$7764`/`$7766` (all bank 7) are each part of a block of code
+  repeated verbatim two or three times with a stray `$c7` landing inside each repeat -
+  the exact same signature already named for the `$7513`-`$753b` cluster above.
+- Arithmetic-progression byte tables: `$759a` is preceded by `add $80`/`add $a0`/`add $c0`/
+  `add $e0`; `$77c1` is followed by `add $c0`/`add $80`/`add $40`/`add $00` - both the same
+  halving/doubling progression tell as `$77bf` above.
+- End-of-bank `$ff`-padding walls: `$7fce` recurs in banks 4, 5, *and* 7 (in addition to the
+  bank 6 instance already confirmed), each one sitting right before 30+ consecutive
+  `rst RST_38` bytes running to the bank's end - the single most common shape in this whole
+  remaining set.
+- Implausible call/jp/sp targets: `$5e3e`/`$5e30` (bank 4, `ld [$888f], sp`/`jp $a4ec`),
+  `$6fc3` (bank 5, preceded by a `stop $00`), `$607c` (bank 5, `call nz, $888f`), `$7231`
+  (bank 5, `ld [$2690], sp`/`ld [$0020], sp` back to back), `$6ac1` region near `$6abd`/
+  `$6abe` (bank 7, `ld [$f706], sp`).
+- Degenerate repeated opcodes / short alternating patterns: `$4cfb`/`$4d7b` (bank 2, identical
+  context to each other almost byte-for-byte - two copies of the same garbage region),
+  `$4992` (bank 6, immediately preceded by another `rst RST_00` at `$4991`, already
+  known-garbage), `$6b20` (bank 4, flanked by repeated `ld [bc], a`/`db $db`/`inc a` pairs).
+
+Zero counterexamples in this final batch of 72. **All 104 of the near-garbage sites are now
+individually hand-verified as garbage** (32 from the two earlier rounds + 72 here), plus the
+one confirmed real exception (`$7a22`, a genuine dispatch stub, see above) already excluded
+from this pool. Nothing in the "near a `db $NN` marker" heuristic bucket remains unverified.
+
 ### A spurious category found while triaging the 84 fully-open sites: "contained" sites
 
 The 84 fully-open sites (105 near-garbage minus the 16+1 hand-verified, 191 minus 86 minus
