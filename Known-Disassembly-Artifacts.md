@@ -300,6 +300,39 @@ to `$7a22`'s own table; proximity to a marker is corroborating evidence, not pro
 this is the one site among the ~104 remaining in this bucket now known for certain to be a
 real table despite it. Treat the heuristic accordingly.
 
+### A second spot-check round: 16 more of the near-garbage sites
+
+With the 83 fully-open sites triaged (above), a second, larger sample of the 104 near-
+garbage sites was hand-verified - 16 fresh ones, chosen to avoid the 16 already checked
+earlier (12 spot-checked plus 4 known false positives), spread across five banks (`$49de`/
+`$55f4`/`$7601` bank 2, `$41ef`/`$6541`/`$7a4d` bank 4, `$414f`/`$517c`/`$6946` bank 5,
+`$4991`/`$7447`/`$7fce` bank 6, `$6a85`/`$7522`/`$77bf`/`$7fb8` bank 7). All 16 confirmed
+garbage, several with signatures clean enough to be worth naming on their own:
+
+- `$49de` sits inside a run of **monotonically increasing bytes in steps of 2**
+  (`$c1 $c3 ... $d9`, then `$e0 $e2 $e4 ... $f6`) - a raw data table of ascending values,
+  about as unambiguous a "this is not code" signature as exists.
+- `$77bf` is immediately followed by `add $c0` / `add $80` / `add $40` / `add $00` - an
+  arithmetic progression halving each time, the same kind of tell as the ascending run
+  above, plus four `rst RST_00` opcodes packed into about six bytes right before it.
+- `$7fce` (bank 6) and `$7fb8` (bank 7) both sit right before a **wall of 20+ consecutive
+  `rst RST_38` (`$ff`) bytes** running to the end of the bank - ordinary `$ff`-fill padding
+  at the tail of a ROM bank, ubiquitous and expected, not a jump table.
+- `$7522` turned out to be the same already-known repeating-block cluster the main
+  `$7513`/`$7515`/`$7524`/`$7539`/`$753b` group belongs to (see the unresolved-sites list
+  above) - an 11-byte block (`or b`/`or a`/`and b`/`or a`/`sub b`/`and a`/`add b`/`and a`/
+  `ld [hl], b`/`sub a`/`ld h, b`) repeated close to verbatim three times in a row, with a
+  stray `rst RST_00` opcode landing inside each repeat.
+- `$6a85` and `$7a4d` both show the other classic tell: multiple `call`/`jp` targets to
+  addresses like `$fec4`, `$e1c4`, `$a4a4`, `$ff43`, `$d680` - implausible destinations
+  deep in HRAM/IO/echo-RAM space or repeating-digit addresses, never real call targets in
+  this codebase.
+
+Zero counterexamples in this batch of 16 either - 32 of the 104 near-garbage sites are now
+individually hand-verified as garbage in total (12 + 4 known + 16 here), leaving 72 still
+resting on the heuristic alone (plus the separate, already-resolved `$7a22` real-table
+exception noted above).
+
 ### A spurious category found while triaging the 84 fully-open sites: "contained" sites
 
 The 84 fully-open sites (105 near-garbage minus the 16+1 hand-verified, 191 minus 86 minus
