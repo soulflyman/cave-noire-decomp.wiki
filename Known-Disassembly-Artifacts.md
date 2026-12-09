@@ -328,3 +328,36 @@ moved unresolved from 188 to **187** without changing the high-confidence total 
 
 The remaining 83 (84 minus `$70c3`) GARBAGE-triaged sites were not individually hand-
 verified beyond the LLM signal - same "triage, not finding" caveat as every batch above.
+
+### Spot-checking the 83 GARBAGE-triaged fully-open sites
+
+A diverse sample of 12 of these 83, spread across six banks (`$4378`/`$75f6` in bank 2,
+`$6f62`/`$6fc2` in bank 3, `$45c4`/`$7aa8` in bank 4, `$502e`/`$613c` in bank 5,
+`$71da`/`$7909` in bank 6, `$6ec1`/`$7cf9` in bank 7), were read by hand the same way as
+every confirmed finding above. All 12 show a clear garbage signature, and several are
+textbook cases worth naming:
+
+- `$75f6` and `$6ec1` are the clearest: long runs where the `$c7` byte (`rst RST_00`)
+  alternates densely with `$ff` (`rst RST_38`) or repeats several times within a dozen
+  bytes (`$6ec1` alone sits in a stretch with *nine* separate `rst RST_00` opcodes inside
+  ~20 bytes) - no real dispatch site is ever called from a position that's itself one byte
+  away from another dispatch site's trampoline opcode; this only happens when the bytes are
+  raw data that coincidentally contains the `$c7`/`$ff` values often.
+- `$6f62` turned out to already be one of the three already-known false positives from the
+  bank 3 cluster named in the strategy-3 section above (`$6f62`/`$6f68`/`$6f74`/`$6fa1`) -
+  a repeating 5-byte pattern (`72 48 39 72 48...`), confirming the earlier finding rather
+  than adding a new one.
+- `$613c` sits right after two `ld [$cNNN], sp` writes to arbitrary-looking addresses
+  (`$080f`, `$8487`) - storing the stack pointer to an essentially random address is not
+  something real code does, a strong tell on its own even before the `rst RST_00` itself.
+- `$7aa8` was the one genuinely ambiguous case in the 12-byte window used for the
+  near-marker heuristic (no `db $NN` marker within range) - but widening the window shows
+  it's deep inside the same dense garbage region as two `db $fc`/`db $e3` markers only a
+  few bytes further out in each direction, plus `ld sp, $e3ef` (loading the stack pointer
+  to a literal mid-ROM address) and five different `rst` vectors (`$08`/`$18`/`$28`/`$30`/
+  `$38`) used nonsensically within a few dozen bytes - it just happened to fall slightly
+  outside the heuristic's 12-byte radius, not outside the garbage region itself.
+
+No counterexamples found in this sample - consistent with the 82/83 GARBAGE triage signal,
+though (as with every spot-check in this document) the remaining 71 un-sampled sites stay
+an unverified LLM signal, not individually confirmed findings.
