@@ -121,12 +121,12 @@ fastest way to contribute.
 - ~~This dispatcher's actual entry condition~~ — **resolved**: `$3696` is the A-button
   "interact with the current tile" dispatcher (`$c512=5`, confirmed by the raw table bytes at
   bank 0 `$33f9`-`$3406`), not a per-move handler - `$c512=1`-`4` (the four directions) instead
-  reach `$357d`/`Call_000_3610`, the actual per-move tile-ahead resolver. Live-confirmed by
+  reach `$357d`/`Call_000_3610_ResolveDirectionalMove`, the actual per-move tile-ahead resolver. Live-confirmed by
   hooking both addresses in PyBoy (`terrain_id_12_0002.state`): a direction press fired
   `$357d`+`$3610` only; an A press fired `$3696` only, and landed in `$c126=4` → `$c125=2`
   (the item-use popup), exactly matching "A with nothing special underfoot opens the item
   menu". [Dungeon Mechanics](Dungeon-Mechanics)' "The tile-class dispatcher" section rewritten
-  accordingly, with a new "The real per-move resolver" subsection for `$357d`/`Call_000_3610`.
+  accordingly, with a new "The real per-move resolver" subsection for `$357d`/`Call_000_3610_ResolveDirectionalMove`.
 - **A room with an archway/door-like decorative structure also has a raw tile with bit 7
   set and the low 7 bits all zero** (seen in a gearboy-mcp session's warp-destination room,
   one cell left of the archway's visual center): approaching it opens combat/pickup

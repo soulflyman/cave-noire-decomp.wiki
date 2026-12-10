@@ -5,14 +5,14 @@
 **Not a per-move handler - this is the A-button "interact with the tile I'm standing on"
 dispatcher.** Previously framed as running "after every move"; corrected after live-hooking
 both candidate functions in PyBoy (idle state, `terrain_id_12_0002.state`): pressing a
-direction fires `$357d`/`Call_000_3610` only, while pressing A fires `$3696` only (confirmed
+direction fires `$357d`/`Call_000_3610_ResolveDirectionalMove` only, while pressing A fires `$3696` only (confirmed
 `$c126` ends up `4` - "anything else" - on plain floor; the `$33d9` table's own entry 4
 (`$34d4`: `ld a,$02; ld [$c125],a`) then turns that into `$c125=2`, the already-documented
 item-use popup - i.e. "A with nothing special underfoot opens the item menu"). Both paths are
 reached from the same per-frame input table (bank 0 `$33f9`, read via `Call_000_33f5` -
 entries 1-4 point to `$357d` for Right/Left/Up/Down, entry 5 to `$3696` for A, entry 6 to
 `$372e` for B; `$c512` itself has only one literal-address writer found in any of the 8 banks,
-`Call_000_3392`, setting it to `1 + index of the lowest newly-pressed bit in $c00f & $3f`), but
+`Call_000_3392_GetLowestNewPressedBitIndex`, setting it to `1 + index of the lowest newly-pressed bit in $c00f & $3f`), but
 `$3696` resolves the class of the player's *current* cell (`$c503`/`$c504`), not the
 staged-ahead one (`$c50b`/`$c50c`) `$357d`'s path uses. Live-confirmed for stairs too
 (`save_002.state`: walking two steps right onto the raw `$10` stairs tile fired only `$3610`
@@ -26,7 +26,7 @@ four; the exit door (class `$08`, raw `$11`) is inferred by analogy (same dispat
 per-current-cell resolution) but not separately tested. `Call_000_2ef1_ReadRoomTileAndOverlay` (bank 0) is the shared
 tile-class resolver both paths call; `$3696` just happens to be the one that holds the richer
 `$07`/`$08`/`$0a`/`$0b` branch table below. See "The real per-move resolver" further down for
-what `$357d`/`Call_000_3610` actually do instead.
+what `$357d`/`Call_000_3610_ResolveDirectionalMove` actually do instead.
 
 | Tile class | Result | Mechanic | Confidence |
 |---|---|---|---|
@@ -49,7 +49,7 @@ directly, since mgbdis misdecodes the few bytes right before it, and by the tabl
 changes anything for the four specific numbers (`$07`/`$08`/`$0a`/`$0b`) it branches on -
 everything else falls through to the same "anything else" row regardless of its exact
 number, so two tiles sharing a class aren't necessarily identical *with respect to this
-dispatcher* specifically (other `$c241` readers elsewhere, e.g. `Call_000_3610`'s own tail
+dispatcher* specifically (other `$c241` readers elsewhere, e.g. `Call_000_3610_ResolveDirectionalMove`'s own tail
 which tests bit 7 of the unmasked class `$c241` instead, or
 `Call_000_35ef_CheckClosedChestAhead`'s `cp $89`, make
 further distinctions outside this table's scope). Concretely: raw `$20` (**Warp**) → class
@@ -71,20 +71,20 @@ an untested tile, just not a walkability oracle on its own.
 
 ### The real per-move resolver
 
-Live-confirmed to be `$357d` → `Call_000_3610`, not `$3696` (see above). `$357d` (input table
+Live-confirmed to be `$357d` → `Call_000_3610_ResolveDirectionalMove`, not `$3696` (see above). `$357d` (input table
 entry 1-4) reads a per-direction `(dx,dy)` pair from a table at `$368e` (indexed by
 `$c512 - 1`), applies it to the current position (`$c501`/`$c502`) to stage the ahead position
 (`$c509`/`$c50a`), then calls `Call_000_2ddc` - now traced (while tracing item `$0c`'s
 teleport effect below): it's the inverse of `Call_000_2db5_RoomLocalToFloorGlobalPos` (see "The room header's `+$0e`
 byte" below), converting the floor-global `$c509`/`$c50a` back into an in-room `$c50b`/`$c50c`
 pair plus a new room index `$c508` (via a lookup table at `$c4c0`, indexed by the floor-grid
-row/col the global position decodes to - not traced further), `Call_000_35ab` (monster-ahead
-check) and `Call_000_35ce` (closed-chest-ahead check) - each
-able to `ret nc` and skip the rest - before falling into `Call_000_3610`. `Call_000_3610`
+row/col the global position decodes to - not traced further), `Call_000_35ab_MonsterAheadCheck` (monster-ahead
+check) and `Call_000_35ce_ClosedChestAheadCheck` (closed-chest-ahead check) - each
+able to `ret nc` and skip the rest - before falling into `Call_000_3610_ResolveDirectionalMove`. `Call_000_3610_ResolveDirectionalMove`
 reads the staged ahead position (`$c50b`/`$c50c`) and room (`$c508`), calls `Call_000_2ef1_ReadRoomTileAndOverlay` to
 resolve its class into `$c241`, then `Call_000_364a` (the secret-passage carve-cursor
 comparison - see "The secret-passage mechanic" below; a match here `ret`s early, skipping the
-rest of `Call_000_3610`), and finally tests bit 7 of `$c241` (wall class): wall → `$c126=7`;
+rest of `Call_000_3610_ResolveDirectionalMove`), and finally tests bit 7 of `$c241` (wall class): wall → `$c126=7`;
 otherwise calls `$00d9` with `$40` when the *unmasked* class is exactly `$01` (not
 independently confirmed as sound, same caveat as elsewhere on this page) and sets `$c126=1`,
 bumped to `2` if the move crossed into a different room (`$c508` vs `$c500`). No
@@ -214,7 +214,7 @@ Three structurally similar routines were found that match this description close
 
 | Routine | Trigger | Icon tile | Hypothesis |
 |---|---|---|---|
-| `Call_000_2f3f` → `Jump_000_3323` | Random check (`Call_000_3e08`) + tile ID match (`$1d`/`$23`) | `$5a` | "!!" floor crack warning |
+| `Call_000_2f3f` → `Jump_000_3323` | Random check (`Call_000_3e08_RoomBoundsCheck`) + tile ID match (`$1d`/`$23`) | `$5a` | "!!" floor crack warning |
 | `Call_000_2f48` → `Jump_000_3327` | Random check + tile ID match (`$09`), scanned across all 4 directions | `$42` | Hypothesized as the "?" secret wall warning - **not confirmed; the real reveal mechanism is a completely different routine, see below** |
 | `Call_000_3772` → `Jump_000_332b` | Deterministic tile check (`== $0f`), no randomness | `$56` | Hypothesized as a hole-jump icon - **not confirmed, likely wrong** (see below) |
 
@@ -378,23 +378,23 @@ where that state was first observed):
 
 ```
 ... (position already committed to $c500-$c504 at this point)
-call Call_000_3d8f    ; the real gate - see below
+call Call_000_3d8f_MonsterOrObjectOccupancyCheck    ; the real gate - see below
 ret nc                ; success: move stays committed
 ld a, $07
 ld [$c125], a         ; failure: enter the permanent bump state
 ```
 
-`Call_000_3d8f` (bank 0, `$3d8f`) turned out to be a **monster/object-occupancy check, not
+`Call_000_3d8f_MonsterOrObjectOccupancyCheck` (bank 0, `$3d8f`) turned out to be a **monster/object-occupancy check, not
 a generic terrain-wall check**: it tries up to three of the four cardinal neighbor cells (in
 a priority order selected by the player's current facing direction, `$c510`), each via:
 
-1. `Call_000_3e08` (bank 0) - a hardcoded room-bounds check: fails (treated as blocked) if
+1. `Call_000_3e08_RoomBoundsCheck` (bank 0) - a hardcoded room-bounds check: fails (treated as blocked) if
    the candidate row is `>=8` or column is `>=10` - **this is the real origin of the 8x10
    viewport dimensions** `tools/tile_grid.py` already uses for rendering (previously
    inferred from screen/OAM geometry, now confirmed from the actual bounds-check code: the
    addressable room data is 16x16, but only an 8-row x 10-column window is ever reachable by
    movement).
-2. `$57bb`/`Call_001_57db` (bank 1) - scans the `$c5c0` monster array for an occupant at that
+2. `$57bb`/`Call_001_57db_FindMonsterAtPosition` (bank 1) - scans the `$c5c0` monster array for an occupant at that
    candidate cell. Empty = pass. Occupied = blocked, **except** two specific classes are
    special-cased as non-blocking (see [Monster System](Monster-System) "Non-monster
    entries" for what this implies about classes `18`/`19`).
@@ -486,10 +486,10 @@ guessed - traced one concrete path that recomputes it. On directional input (`$c
 entry `$0` → `$3577`, clears `$c126` for idle, and entry `$5` → the `$3696` current-tile
 dispatcher above, now fully traced in "The tile-class dispatcher"/"The real per-move
 resolver") the engine stages a candidate
-move, then tries, in order: a monster-ahead check (`Call_000_35ab`) and a closed-chest-ahead
-check (`Call_000_35ce`) - each one fully handles the move itself
+move, then tries, in order: a monster-ahead check (`Call_000_35ab_MonsterAheadCheck`) and a closed-chest-ahead
+check (`Call_000_35ce_ClosedChestAheadCheck`) - each one fully handles the move itself
 (attack-target select / chest select) and stops here if it applies. Only if *neither*
-applies does `Call_000_3610` run, which first resolves the staged cell's tile class, then
+applies does `Call_000_3610_ResolveDirectionalMove` run, which first resolves the staged cell's tile class, then
 calls `Call_000_364a` (bank 0 `$364a`). `Call_000_364a` loads the current room's 4-direction
 carve cursor pairs, in the room header the `$206b` ROM pointer table points to (the same
 table the warp/passage-open mechanic reads from) and, via `Call_000_3688`, compares the
@@ -503,7 +503,7 @@ by entry 8 → `$351a`, exactly matching the pre-existing `Jump_000_351a_EnterGo
 label from the `$c126==8` gold-pickup comment elsewhere on this page) - which calls
 `Call_000_00d9` with `$4b` (the same helper used for other `$c125` transitions above, not
 independently confirmed as specifically a sound effect), sets `$c125=$17` (state 23), and
-reloads the `$c263` delay; `Call_000_3610` then returns immediately, skipping its own normal
+reloads the `$c263` delay; `Call_000_3610_ResolveDirectionalMove` then returns immediately, skipping its own normal
 tile-class-based move routing for that step. Grepping banks 0-1 for other code that writes
 `$c126=$0d` or `$c125=$17` found none - this looks like the only entry path into state 23 in
 those two banks, not exhaustively checked against the remaining six.
@@ -525,7 +525,7 @@ finalize helper (`Call_000_3f56`/`Call_000_3fa3`/`Call_000_3f7c`/`Call_000_3fc9`
 writes new terrain at the carved cell via a shared routine, one per axis: the east/west
 helpers (`Call_000_3fa3`/`Call_000_3fc9`) call bank 1 `$4031`, which checks whether the
 carved cell's **north** and **south** neighbors are both "wall-class" (raw byte not an item
-and `$2d8b`-table class has bit 7 set - the same bit `Call_000_3610` uses for the
+and `$2d8b`-table class has bit 7 set - the same bit `Call_000_3610_ResolveDirectionalMove` uses for the
 `$c126=7` wall-bump branch; verified directly: bit 7 is set for every raw value checked
 except `$09`) and indexes a table at bank 1 `$4086` (read directly from ROM, since mgbdis
 misdecodes it as code): `[$09, $28, $29, $25]` - index `3` (both neighbors solid) writes
@@ -709,7 +709,7 @@ reading really was a one-tile sampling error, exactly as suspected.
 ## A per-floor guaranteed-item "bonus slot" roll (confirmed live end-to-end)
 
 Besides the already-documented 9-slot `$c300` object-placement table (monsters/items),
-there's a *second*, independent floor-setup step (`Call_001_7446`/`Call_001_747b`, bank 1
+there's a *second*, independent floor-setup step (`Call_001_7446`/`Call_001_747b_PlaceGuaranteedItem`, bank 1
 `$7446`) that decides, for each new floor, whether one specific **guaranteed item** gets
 placed, and if so at which point during the floor's normal item-placement pass. It writes
 into a 10-byte array, `$c272`-`$c27b` (reset to `$ff` = "none"):
@@ -722,14 +722,14 @@ into a 10-byte array, `$c272`-`$c27b` (reset to `$ff` = "none"):
    item placement at all" - the same eligibility test the floor's normal item-roll pass,
    below, also uses).
 2. `$c271` ends up holding a **count of how many of the 9 slots were eligible**.
-3. If at least one slot was eligible, `Call_001_747b` rolls one random byte in `[0, $c271)`
+3. If at least one slot was eligible, `Call_001_747b_PlaceGuaranteedItem` rolls one random byte in `[0, $c271)`
    (`Call_000_0456`, a straightforward "random mod n" helper) - this is a **placement
    ordinal**, i.e. "the Nth eligible slot encountered during the floor's item-placement
    pass, 0-based" - then calls `Call_000_1267_LookupQuestLevelNibbleStat` (bank 0 `$1267`) -
    a quest+level lookup against a *third* table, bank 2 `$6da6` (right after the item-pool
    weight templates), which packs two 4-bit values per byte and returns one nibble (0-15).
    The current floor's depth (`$c104`, converted from packed-BCD to binary by
-   `Call_000_03a4`) also feeds into this lookup's own internal addressing (via register `b`,
+   `Call_000_03a4_BcdByteToBinary`) also feeds into this lookup's own internal addressing (via register `b`,
    threaded through unchanged into `Call_000_1267`'s "which nibble half" bit-0 test) - it
    does **not** scale the random ordinal from the previous step, which is stored unmodified.
 4. If that nibble is nonzero, it's used (1-based) as an index into a word table at bank 1
@@ -773,15 +773,15 @@ scan, `dec hl` each step) and reports which position matched, if any:
   (bare floor item) are the Gold-quest `$10` default above and the Kagi placement below.
 
 **Slot 10 (`$c27b`, Kagi) never actually reaches this generic per-room pass** - the call
-order at bank 0 `$22bc`-`$22c2` is `$743f` (the roll above) → `Call_000_2981` → `$74bb` (the
-generic pass that calls `Call_001_759c`), and `Call_000_2981` unconditionally resets
-`$c27b` back to `$ff` before `$74bb` ever runs. Instead, `Call_000_2981` consumes `$c27b`
+order at bank 0 `$22bc`-`$22c2` is `$743f` (the roll above) → `Call_000_2981_PlaceFloorSpecialFeatures` → `$74bb` (the
+generic pass that calls `Call_001_759c`), and `Call_000_2981_PlaceFloorSpecialFeatures` unconditionally resets
+`$c27b` back to `$ff` before `$74bb` ever runs. Instead, `Call_000_2981_PlaceFloorSpecialFeatures` consumes `$c27b`
 itself, via three Fairy-quest-gated (`$c101==4`) sub-calls that only fire while `$c103 < 2`
 (see "`$c103`" below) and `$c27b != $ff`:
 
 - `Call_000_29ca_PlaceFairyCage` (bank 0 `$29ca`) writes terrain `$22` (Fairy Cage, confirmed in
   `tools/sprite_index.yaml`) into the room at `$c426`, via the same room-tile writer
-  (`Call_000_12d9`) that `Call_000_299e_PlaceFloorStairs` (just above it in the same `Call_000_2981` call
+  (`Call_000_12d9`) that `Call_000_299e_PlaceFloorStairs` (just above it in the same `Call_000_2981_PlaceFloorSpecialFeatures` call
   chain) uses to place the floor's stairs (`$10`) into the room at `$c423`. If `$c423 ==
   $c426` (stairs and cage land in the same room), the cage write runs *after* the stairs
   write and overwrites it - which is exactly why the existing [Item System](Item-System)
@@ -789,14 +789,14 @@ itself, via three Fairy-quest-gated (`$c101==4`) sub-calls that only fire while 
   staged as `$10` in that case, and `$09` otherwise (the room's own un-overwritten terrain in
   the non-overlap case - not independently re-derived here, see that entry for the live
   confirmation).
-- `Call_000_2a10` (bank 0 `$2a10`) places the pickup-able Kagi item (`$c18f=$14`) at
+- `Call_000_2a10_PlaceKagiItem` (bank 0 `$2a10`) places the pickup-able Kagi item (`$c18f=$14`) at
   `$c425`, via `Jump_001_4f27` - the same bare-floor path the Gold quest's `$10` default
   uses, confirming Kagi is handed to the player directly rather than via a chest.
 - `$c103` itself turns out to be unrelated to this array except as a shared gate: it is a
   general **quest-objective-met** flag (0 = not yet, 1 = momentarily, 2 = met), driven every
   frame by `$5d30` (bank 1, called from the main dungeon loop at bank 0 `$0b28`) comparing
   quest progress against the quest+level target (`Call_001_5d40`), and reaching 2 fires
-  `Jump_000_0c39` (`$c100=7`, sound `$2d`) - almost certainly the same "exit door appears"
+  `Jump_000_0c39_ExitDoorAppears` (`$c100=7`, sound `$2d`) - almost certainly the same "exit door appears"
   event already confirmed live in the tile-class dispatcher section above (`$c16a`/`$c16b`
   hitting the kill target). The `$c103 < 2` gates on both the Orb-quest slot-1 force-roll and
   the Fairy-cage placement above both read simply as "don't keep generating the quest's

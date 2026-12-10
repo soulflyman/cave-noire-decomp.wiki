@@ -33,7 +33,7 @@ trampoline", see below):
   `Call_000_3c4f_TrySelectDirection` (a direction), `Jump_000_3c7f_ConfirmAttack` (A), or
   `Jump_000_3c85_CancelTargeting` (B).
 - `Call_000_3c4f_TrySelectDirection` checks, for the pressed direction, whether a monster
-  (`Call_001_57db`/`Call_000_2f28`, a monster-slot scan) or a ground item (`Call_000_35ef`)
+  (`Call_001_57db_FindMonsterAtPosition`/`Call_000_2f28_StoreRoomOccupancyResult`, a monster-slot scan) or a ground item (`Call_000_35ef_CheckClosedChestAhead`)
   is actually there — only then is that direction accepted as the new target
   (`jr_000_3c72`, sets `$c126=1`). This is the exact "pressing a direction selects the
   monster" behavior, with a real adjacency check — not just a cosmetic move.
@@ -44,10 +44,10 @@ trampoline", see below):
   target is a ground item (jumps into the pickup code, `Jump_001_4f3d`); otherwise `$c524`
   is the monster participant ID (`<2` = nothing valid selected, `>=2` = monster slot + 2).
   For a real attack, `$c523` is forced to `$01` (player is the attacker) and
-  `Call_001_5c00` runs the shared damage formula.
+  `Call_001_5c00_CalculateDamage` runs the shared damage formula.
 
 Verified dynamically: a hook on `$5a59` fired exactly on the A press with `$c523=1`,
-`$c524=2` (monster slot 0), immediately followed by `Call_001_5c47`/`Call_001_5c75`, with
+`$c524=2` (monster slot 0), immediately followed by `Call_001_5c47`/`Call_001_5c75_StageAttackerAttackStat`, with
 the monster's HP struct field (offset `$06`) dropping by the expected damage in the same
 step. Still open: how the game transitions *into* `$c125=6` in the first place (presumably
 automatic on detecting an adjacent monster/item after a movement step — not yet traced).
@@ -69,7 +69,7 @@ menus are a free, consequence-free pause if something is standing next to you.
 
 - **Monster → player** damage is a deterministic per-monster-type table lookup
   (`Call_001_518a`-style lookups), not a random roll.
-- **Player → monster** damage (`Call_001_5c47`/`Call_001_5c75`, bank 1) is the same kind of
+- **Player → monster** damage (`Call_001_5c47`/`Call_001_5c75_StageAttackerAttackStat`, bank 1) is the same kind of
   deterministic table/arithmetic lookup, confirmed by watching the monster's HP field drop
   by a varying-but-formulaic amount on every single attempt across two independent live
   fights (never a "nothing happened, it dodged" turn).

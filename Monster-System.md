@@ -25,7 +25,7 @@ the slot-reset loop (`ld hl,$c5c0; ld b,$24; ld de,$0010`).
 Traced the full spawn path for a new monster slot:
 
 1. `Call_001_4abe` (bank 1, `$4abe`) finds the first empty slot in the `$c5c0` array.
-2. `Jump_001_4a7f` (bank 1, `$4a7f`) zeroes the whole 16-byte slot, then fills offsets
+2. `Jump_001_4a7f_InitMonsterSlot` (bank 1, `$4a7f`) zeroes the whole 16-byte slot, then fills offsets
    `$00`-`$03` from staging variables `$c224`/`$c227`/`$c225`/`$c226` (class index/type
    ID/row/col).
 3. `Call_000_1142_LoadMonsterClassStats` (bank 0, `$1142`) copies a **6-byte record** from
@@ -69,7 +69,7 @@ that indexes into the `$c5c0` monster array individually (rather than through th
 6-byte stat copy at spawn) was checked for a literal offset-`9` access
 (`ld a, $09` immediately followed by `rst RST_28`, the project's standard struct-offset
 idiom): none exist. The confirmed player/monster damage formula
-(`Call_001_5c47`/`Call_001_5c75`, bank 1 `$5c47`/`$5c75`) only ever reads struct offsets `$03`
+(`Call_001_5c47`/`Call_001_5c75_StageAttackerAttackStat`, bank 1 `$5c47`/`$5c75`) only ever reads struct offsets `$03`
 and `$06`, never `$09`. So either `$09` is read through a path not yet located (a generic
 loop over offsets `$04`-`$09` wouldn't show up as a literal `$09` the way this search
 assumes), or it's effectively write-only in the traced code - set at spawn and never
@@ -138,8 +138,8 @@ actually produces the class value (`$c224`) at spawn:
 1. `Call_001_4997` (bank 1, `$4997`) iterates the 9 slots of the shared per-floor
    placement table at `$c300` (32-byte stride, same table the item-placement loop
    reads). Each slot's first byte, if nonzero, is a monster type ID, passed to
-   `Call_001_49ad`.
-2. `Call_001_49ad` (bank 1, `$49ad`) stages it as `$c201` and calls `Call_000_135d`
+   `Call_001_49ad_ResolveMonsterSpawnStats`.
+2. `Call_001_49ad_ResolveMonsterSpawnStats` (bank 1, `$49ad`) stages it as `$c201` and calls `Call_000_135d_SelectMonsterStatSubRecord`
    (bank 0, `$135d`), which does two nested lookups:
    - `[$c202]` indexes a word table at (bank 3) `$6a75` to find a per-quest/floor
      4-byte header, copied to `$c441`.
@@ -279,7 +279,7 @@ from the type value, so none of those findings are invalidated by this correctio
   `19` is now confirmed to be a real monster (Minotaur)** - that part of the guess was wrong.
   **Class `22` genuinely isn't a monster species** - it's the fog-of-war eye-pair
   placeholder, confirmed above. The movement/monster-collision-avoidance code (bank 0
-  `Call_000_3d8f`, bank 1 `$57bb`/`Call_001_57db`, found while investigating a
+  `Call_000_3d8f_MonsterOrObjectOccupancyCheck`, bank 1 `$57bb`/`Call_001_57db_FindMonsterAtPosition`, found while investigating a
   movement-blocking puzzle - see [Dungeon Mechanics](Dungeon-Mechanics) "Movement collision,
   partially traced") explicitly special-cases both class `18` (Pester) and class `19`
   (Minotaur) occupants as never/conditionally blocking movement - now that both are known to
@@ -295,7 +295,7 @@ from the type value, so none of those findings are invalidated by this correctio
   different from `$06`, to see if it's attack power, defense, or something else.
 - **Why the collision-avoidance code exempts class `18`/`19` occupants from blocking
   movement**, now that both are confirmed real monsters rather than decoration - needs
-  tracing the actual callers of `Call_000_3d8f` to see whether it's player-movement or
+  tracing the actual callers of `Call_000_3d8f_MonsterOrObjectOccupancyCheck` to see whether it's player-movement or
   monster-AI-movement context.
 - ~~The `$01`-type HP-8 variant vs. the confirmed HP-5 Crab~~ — explained: type isn't a
   species indicator (see above), so this was just a different class under the same type

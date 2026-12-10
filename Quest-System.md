@@ -120,7 +120,7 @@ The table itself was originally located by directly searching the ROM bytes for 
 StrategyWiki numbers, not by following the code path - the code path above was found
 afterwards, live, with the gearboy-mcp debugger.
 
-**One promising lead ruled out:** `Call_001_6169` (bank 1, `$6169`) is the only place in
+**One promising lead ruled out:** `Call_001_6169_InitHudDigitTiles` (bank 1, `$6169`) is the only place in
 bank 0/1 that loads `$c16b`/`$c16d`/`$c16e`/`$c170` into `de` via a literal `ld de, $cXXXX`
 (dispatched per quest type through a `rst RST_00` jump table at `$6199` - another
 raw-data-decoded-as-code region, same pattern as the bank 2 table above), and it's called
@@ -128,8 +128,8 @@ exactly once, from the same floor/quest setup routine that also resets `$c031`/`
 `$c02e` (bank 1 `$60fb`-`$611e`) - so it looked like a strong candidate for the write site.
 Tracing what it actually does with `de`, though: it only ever **reads** `[de]` (`ld a,[de]`
 at bank 0 `$3957`/`$39ff`/`$39f9`), extracts both BCD nibbles, and writes *those* into an
-8-byte scratch buffer at `$da10`-`$da17` as HUD tile indices (`Call_000_3a0b`/
-`Jump_000_39ff`, bank 0 `$3a0b`-`$3a0a`/`$39ff`-`$3a0a`) - a generic "render this one-byte
+8-byte scratch buffer at `$da10`-`$da17` as HUD tile indices (`Call_000_3a0b_SuppressLeadingZeroDigit`/
+`Jump_000_39ff_RenderHudDigit`, bank 0 `$3a0b`-`$3a0a`/`$39ff`-`$3a0a`) - a generic "render this one-byte
 number as two HUD digit tiles" routine, not specific to quests at all. So this call builds
 the *initial HUD digit tiles* for the objective counter display, it does not set the
 objective's target value - whatever writes the real number into `$c16b` etc. must run
