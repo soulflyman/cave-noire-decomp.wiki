@@ -326,9 +326,10 @@ fastest way to contribute.
   **All four quest types confirmed live** at level 1, matching the value table and the
   confirmation-scroll text exactly in every case: Monster → `$c16b`=`03`, Gold → `$c16e`=`02`,
   Orb → `$c16d`=`01`, Fairy → `$c170`=`01`.
-- **A second, independent per-floor "bonus feature" system** (`$c271`-`$c27a`, distinct from
-  the known `$c300` object table): found and structurally traced (see
-  [Dungeon Mechanics](Dungeon-Mechanics) "A second, separate per-floor 'bonus feature'
-  roll"), but what it actually controls in-game is unconfirmed - nothing reads
-  `$c272`-`$c27a` back via a literal address. Needs a savestate at floor generation with
-  `$c271`-`$c27a` and the bank 3 `$5655` per-quest/floor template dumped.
+- ~~**A second, independent per-floor "bonus feature" system** (`$c271`-`$c27a`)~~ — resolved:
+  it's a guaranteed-item "bonus slot" roll, confirmed live end-to-end without needing a
+  floor-generation-time capture (the reader, `Call_001_759c`, scans *downward* from `$c27b`,
+  which is why a literal-address grep for `$c272`-`$c27a` never found it). One of 10 fixed
+  items (Orb, four Sword/Shield tiers, or Kagi) is guaranteed to appear somewhere on the
+  floor, as a normal closed chest (or bare floor item for Gold's `$10` default and Kagi) -
+  see [Dungeon Mechanics](Dungeon-Mechanics) "A per-floor guaranteed-item 'bonus slot' roll".

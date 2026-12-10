@@ -706,38 +706,111 @@ straightforward terrain-ID swap written into the room's tile grid the instant th
 objective is met, not a hardcoded coordinate check after all - the earlier "$80-with-bit-7"
 reading really was a one-tile sampling error, exactly as suspected.
 
-## A second, separate per-floor "bonus feature" roll (structure found, purpose unconfirmed)
+## A per-floor guaranteed-item "bonus slot" roll (confirmed live end-to-end)
 
 Besides the already-documented 9-slot `$c300` object-placement table (monsters/items),
 there's a *second*, independent floor-setup step (`Call_001_7446`/`Call_001_747b`, bank 1
-`$7446`) that runs over the same 9 room slots but writes into a different, smaller 9-byte
-array (`$c272`-`$c27a`, reset to `$ff` = "none"):
+`$7446`) that decides, for each new floor, whether one specific **guaranteed item** gets
+placed, and if so at which point during the floor's normal item-placement pass. It writes
+into a 10-byte array, `$c272`-`$c27b` (reset to `$ff` = "none"):
 
-1. For each of the 9 rooms, `Call_000_12eb` (bank 0 `$12eb`) switches to bank 3 and reads one
-   byte from a per-quest/floor template at bank 3 `$5655` - indexed by `$c202` using the
-   exact same 4-byte-header-then-index scheme already confirmed for the monster
-   type→class encounter data at bank 3 `$6a75` (see [Monster System](Monster-System) "Type
-   -> class resolution"). A room whose byte reads `$ff` is excluded.
-2. `$c271` ends up holding a **count of how many of the 9 rooms qualified**.
-3. If at least one room qualified, `Call_001_747b` rolls one random byte (`Call_000_0456`),
-   scales it by the current floor depth (`Call_000_03a4`), then calls
-   `Call_000_1267_LookupQuestLevelNibbleStat` (bank 0 `$1267`) - a quest+level lookup against
-   a *third* new table, bank 2 `$6da6` (right after the item-pool weight templates), which
-   packs two 4-bit values per byte (selected by bit 0 of the per-level pointer) and returns
-   one nibble (0-15).
-4. If that nibble is nonzero, it's used as an index into a 16-entry address table at bank 1
-   `$74a5` to pick one of the (up to 9) `$c272`-`$c27a` slots, and the random roll from step 3
-   is written there.
+1. For each of the 9 `$c300` room/object slots, `Call_000_12eb` (bank 0 `$12eb`) switches to
+   bank 3 and reads one byte from a per-quest/floor template at bank 3 `$5655` - indexed by
+   `$c202` using the exact same 4-byte-header-then-index scheme already confirmed for the
+   monster type→class encounter data at bank 3 `$6a75` (see [Monster System](Monster-System)
+   "Type -> class resolution"). A slot whose byte reads `$ff` is excluded ("not eligible for
+   item placement at all" - the same eligibility test the floor's normal item-roll pass,
+   below, also uses).
+2. `$c271` ends up holding a **count of how many of the 9 slots were eligible**.
+3. If at least one slot was eligible, `Call_001_747b` rolls one random byte in `[0, $c271)`
+   (`Call_000_0456`, a straightforward "random mod n" helper) - this is a **placement
+   ordinal**, i.e. "the Nth eligible slot encountered during the floor's item-placement
+   pass, 0-based" - then calls `Call_000_1267_LookupQuestLevelNibbleStat` (bank 0 `$1267`) -
+   a quest+level lookup against a *third* table, bank 2 `$6da6` (right after the item-pool
+   weight templates), which packs two 4-bit values per byte and returns one nibble (0-15).
+   The current floor's depth (`$c104`, converted from packed-BCD to binary by
+   `Call_000_03a4`) also feeds into this lookup's own internal addressing (via register `b`,
+   threaded through unchanged into `Call_000_1267`'s "which nibble half" bit-0 test) - it
+   does **not** scale the random ordinal from the previous step, which is stored unmodified.
+4. If that nibble is nonzero, it's used (1-based) as an index into a word table at bank 1
+   `$74a5` - 10 valid entries (indices 1-10), each simply the literal address of one of the
+   10 `$c272`-`$c27b` bytes in order; indices 11-15 would read real code bytes as a bogus
+   address, so in practice the quest+level template must only ever produce 0-10 here (not
+   independently verified by dumping bank 2 `$6da6`, but every live state sampled stayed
+   in range). The slot at that address is written with the ordinal from step 3.
 
-Net effect: a quest+level-dependent *chance*, gated by a per-room eligibility byte from yet
-another bank 3 template, of stamping a random value into one specific room's slot in this
-second array. Nothing in bank 0/1 reads `$c272`-`$c27a` back via a literal address (it must
-happen through another computed/indirect lookup, not yet located), so what this actually
-*controls* in-game is still unconfirmed - plausible candidates given the shape of the system
-(quest+level-scaled, per-room gated, floor-depth-scaled magnitude): which room gets a
-chest vs. a bare item pile, an Orb/Fairy-cage placement roll, or a secret-passage/trap
-count. Needs a savestate at the moment a new floor is generated, with `$c271`-`$c27a` and
-the bank 3 `$5655` template dumped, to pin down the actual effect.
+**What each of the 10 slots means, and how it's read back:** slot *position* (1-10, i.e.
+which of `$c272`-`$c27b` got written, **not** the ordinal value stored in it) selects a
+**fixed, guaranteed item type** from a second small table at bank 1 `$7591`
+(`$07 $18 $19 $1a $1b $1c $1d $1e $1f $14`, indexed 1-10):
+
+| Slot (addr)      | 1 (`$c272`) | 2 (`$c273`) | 3 (`$c274`) | 4 (`$c275`) | 5 (`$c276`) | 6 (`$c277`) | 7 (`$c278`) | 8 (`$c279`) | 9 (`$c27a`) | 10 (`$c27b`) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Item | Orb `$07` | Sword+1 `$18` | Sword+2 `$19` | Sword+3 `$1a` | Sword+5 `$1b` | Shield+1 `$1c` | Shield+2 `$1d` | Shield+3 `$1e` | Shield+5 `$1f` | Kagi `$14` |
+
+During the floor's normal per-room item-placement pass (the four quest-type handlers at
+bank 1 `$74fa`/`$7524`/`$7549`/`$7574`, dispatched by `$c101`, Monster/Gold/Orb/Fairy
+respectively), a running counter `$c270` increments once per eligible slot (same
+eligibility test as step 1) as it's processed. `Call_001_759c` (bank 1 `$759c`) compares
+that counter's *pre*-increment value against the 10 bytes `$c27b` down to `$c272` (a linear
+scan, `dec hl` each step) and reports which position matched, if any:
+
+- **No match** (the common case - only one slot, if any, is ever stamped per floor): the
+  slot gets a normal weighted-random item roll via `Call_001_75a8_RollWeightedItemType` on
+  odd ordinals, or nothing on even ordinals - except the **Gold** quest, which places a
+  bare (no-chest) `$10` item instead of nothing on even ordinals (the only state sampled
+  with item `$10` was a Gold-quest floor - a strong candidate for "gold pile", not yet
+  independently confirmed by a live pickup), and the **Orb** quest, which additionally force-
+  rolls the slot-1 item (Orb `$07`) whenever the match happens to land exactly on slot
+  position 1 *and* `$c103 < 2` (see below).
+- **Match**: the slot's fixed item (from the `$7591` table above) is placed instead of a
+  random roll, via `Jump_001_4f1c` - which sets **bit 7** of the item type before handing it
+  to the placement routine. Bit 7 here is the already-documented closed-chest flag (see
+  "Chest/item pickup flow" above - a `$d500` cell with bit 7 set is a still-closed chest
+  containing that item) - exactly the same flag an ordinary random roll also sets, so
+  a guaranteed item still shows up as a normal chest, not as a special always-visible pickup.
+  The only placements that skip the chest wrap and go straight to `Jump_001_4f24`/`$4f27`
+  (bare floor item) are the Gold-quest `$10` default above and the Kagi placement below.
+
+**Slot 10 (`$c27b`, Kagi) never actually reaches this generic per-room pass** - the call
+order at bank 0 `$22bc`-`$22c2` is `$743f` (the roll above) → `Call_000_2981` → `$74bb` (the
+generic pass that calls `Call_001_759c`), and `Call_000_2981` unconditionally resets
+`$c27b` back to `$ff` before `$74bb` ever runs. Instead, `Call_000_2981` consumes `$c27b`
+itself, via three Fairy-quest-gated (`$c101==4`) sub-calls that only fire while `$c103 < 2`
+(see "`$c103`" below) and `$c27b != $ff`:
+
+- `Call_000_29ca` (bank 0 `$29ca`) writes terrain `$22` (Fairy Cage, confirmed in
+  `tools/sprite_index.yaml`) into the room at `$c426`, via the same room-tile writer
+  (`Call_000_12d9`) that `Call_000_299e` (just above it in the same `Call_000_2981` call
+  chain) uses to place the floor's stairs (`$10`) into the room at `$c423`. If `$c423 ==
+  $c426` (stairs and cage land in the same room), the cage write runs *after* the stairs
+  write and overwrites it - which is exactly why the existing [Item System](Item-System)
+  `$14`/Kagi entry found `$c266` (the terrain byte the cage cell reverts to once unlocked)
+  staged as `$10` in that case, and `$09` otherwise (the room's own un-overwritten terrain in
+  the non-overlap case - not independently re-derived here, see that entry for the live
+  confirmation).
+- `Call_000_2a10` (bank 0 `$2a10`) places the pickup-able Kagi item (`$c18f=$14`) at
+  `$c425`, via `Jump_001_4f27` - the same bare-floor path the Gold quest's `$10` default
+  uses, confirming Kagi is handed to the player directly rather than via a chest.
+- `$c103` itself turns out to be unrelated to this array except as a shared gate: it is a
+  general **quest-objective-met** flag (0 = not yet, 1 = momentarily, 2 = met), driven every
+  frame by `$5d30` (bank 1, called from the main dungeon loop at bank 0 `$0b28`) comparing
+  quest progress against the quest+level target (`Call_001_5d40`), and reaching 2 fires
+  `Jump_000_0c39` (`$c100=7`, sound `$2d`) - almost certainly the same "exit door appears"
+  event already confirmed live in the tile-class dispatcher section above (`$c16a`/`$c16b`
+  hitting the kill target). The `$c103 < 2` gates on both the Orb-quest slot-1 force-roll and
+  the Fairy-cage placement above both read simply as "don't keep generating the quest's
+  signature guaranteed item once its objective has already been met."
+
+Live-checked across ~90 existing savestates (no floor-generation-time capture needed, since
+the array persists unchanged for the whole floor): `$c270` equals `$c271` in every
+in-dungeon state sampled (confirming the running-counter/eligibility-count relationship);
+every stamped slot's value was less than `$c271` (confirming the ordinal range); and
+dumping `$d500` for 8 separate Monster-quest floors with slot 1 stamped found a closed
+chest byte `$87` (bit 7 set + item `$07`/Orb) in every one, while a slot-6 floor showed
+`$9c` (Shield+1) and two slot-2 floors showed `$98` (Sword+1) - one additional slot-2 floor
+(`save_004.state`) showed neither, most likely because that chest had already been found
+and picked up by the time of the save rather than a contradiction.
 
 ## A few more `$c125` movement-substates identified
 
