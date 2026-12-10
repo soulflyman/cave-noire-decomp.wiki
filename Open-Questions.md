@@ -88,21 +88,26 @@ fastest way to contribute.
   confirmation against `terrain_id_25_0005.state` and `c125_state_10_0001.state`).
   `sprite_index.yaml`'s `0x25` entry updated accordingly.
 - **The carve mechanism's remaining write-table entries `$26`-`$29`** (the "one perpendicular
-  side solid" partial variants of `$24`/`$25`) are now also identified: `$26`/`$27` (the
-  `$402d` table's index 1/2, north/south-axis corridor walled east-only/west-only
-  respectively) checked out exactly against live sightings already in
-  `scratch/states/autowalker/` (`terrain_id_26_0017.state`, `terrain_id_27_0020.state`).
-  `$28`/`$29` (the `$4086` table's index 1/2, predicted "walled north-only"/"walled
-  south-only") did **not** - the only sightings found (`item_type_00_0012.state`) show both
-  neighbors solid at every occurrence, so they're likely also reused as plain static
-  corridor-wall decoration outside the runtime carve; left `Open` in `sprite_index.yaml` with
-  the write table itself still solidly confirmed. See [Dungeon Mechanics](Dungeon-Mechanics)
+  side solid" partial variants of `$24`/`$25`) are now also identified, after deduping aliased
+  room/coordinate pairs (same trap as the `(5,10)` case above - room bases can be `$0a` apart):
+  `$26` (the `$402d` table's index 1, north/south corridor walled east-only) has exactly one
+  live sighting and it matches the prediction exactly, with a self-consistent corridor shape
+  around it. `$27` (index 2, walled west-only) has two sightings: one matches and sits
+  directly south of a confirmed `$24` (inside an actual carved run), the other doesn't match
+  at all - so `$27` is also reused as plain static decoration outside the carve. `$28`/`$29`
+  (the `$4086` table's index 1/2, predicted "walled north-only"/"walled south-only") don't
+  match at all in their one live sighting each - likely always static decoration where seen so
+  far. Left `Open` in `sprite_index.yaml` for `$28`/`$29` (and noted for `$27`'s
+  decoration-reuse case), with the write tables themselves still solidly confirmed either way.
+  See [Dungeon Mechanics](Dungeon-Mechanics)
   "The secret-passage mechanic" for the detail.
-- **Side note from the above: `$c125=0x0a` is an undocumented dispatcher state**, seen on
-  load of `c125_state_10_0001.state` - it ignored directional input entirely and cleared to
-  idle (`$c125=1`) on a single B press, same as the documented wall-bump/popup states' dismiss
-  behavior. Not added to `known_ids.py`'s `C125_STATES` since its actual meaning wasn't
-  traced, just its input-handling behavior in this one instance.
+- ~~Side note from the above: `$c125=0x0a` is an undocumented dispatcher state~~ —
+  **identified**: it's the Kagi (key, item `$14`) "found a Fairy Cage, confirm or cancel"
+  wait state (entered via bank 1 `$5726`; its per-frame handler is bank 0 `$3d33`, confirmed
+  as state 10's handler from the dispatch table at bank 0 `$3360`, entry 10 at `$3374` reading
+  `$3d33`; A continues via bank 1 `$5758`, B cancels via bank 0 `$3ce8`) - see
+  [Item System](Item-System)'s `$14` row for the full live-confirmed trace. Added to
+  `known_ids.py`'s `C125_STATES`.
 - **Tile class `$07`'s mechanic (sets `$c126` state `3`)**: found to be what raw tile `$10`
   ("stairs down", already confirmed live as a visual stairs tile) actually triggers - the
   dispatcher's own `$08` row (which really is confirmed as the floor-depth/quest-type
