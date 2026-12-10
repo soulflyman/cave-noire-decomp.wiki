@@ -23,7 +23,7 @@ with no floor change; pressing A on it then fired only `$3696`, and `$c104` incr
 per the chest-flow section below -
 so "press A on stairs/an item/a warp tile" is live-confirmed or code-certain for three of the
 four; the exit door (class `$08`, raw `$11`) is inferred by analogy (same dispatcher, same
-per-current-cell resolution) but not separately tested. `Call_000_2ef1` (bank 0) is the shared
+per-current-cell resolution) but not separately tested. `Call_000_2ef1_ReadRoomTileAndOverlay` (bank 0) is the shared
 tile-class resolver both paths call; `$3696` just happens to be the one that holds the richer
 `$07`/`$08`/`$0a`/`$0b` branch table below. See "The real per-move resolver" further down for
 what `$357d`/`Call_000_3610` actually do instead.
@@ -38,7 +38,7 @@ what `$357d`/`Call_000_3610` actually do instead.
 
 ### Where the raw tile → class mapping actually lives
 
-`Call_000_2ef1` computes a "tile class" with a flat lookup, not a chain of comparisons: for
+`Call_000_2ef1_ReadRoomTileAndOverlay` computes a "tile class" with a flat lookup, not a chain of comparisons: for
 a raw tile byte with bit 7 clear (plain terrain, not an item/chest overlay), `class =
 ROM[$2d8b + raw]` (bank 0, fixed at file offset `$0000`-`$3fff`, so readable directly out of
 `src/game.gb` with no bank-switch math needed).
@@ -75,13 +75,13 @@ Live-confirmed to be `$357d` → `Call_000_3610`, not `$3696` (see above). `$357
 entry 1-4) reads a per-direction `(dx,dy)` pair from a table at `$368e` (indexed by
 `$c512 - 1`), applies it to the current position (`$c501`/`$c502`) to stage the ahead position
 (`$c509`/`$c50a`), then calls `Call_000_2ddc` - now traced (while tracing item `$0c`'s
-teleport effect below): it's the inverse of `Call_000_2db5` (see "The room header's `+$0e`
+teleport effect below): it's the inverse of `Call_000_2db5_RoomLocalToFloorGlobalPos` (see "The room header's `+$0e`
 byte" below), converting the floor-global `$c509`/`$c50a` back into an in-room `$c50b`/`$c50c`
 pair plus a new room index `$c508` (via a lookup table at `$c4c0`, indexed by the floor-grid
 row/col the global position decodes to - not traced further), `Call_000_35ab` (monster-ahead
 check) and `Call_000_35ce` (closed-chest-ahead check) - each
 able to `ret nc` and skip the rest - before falling into `Call_000_3610`. `Call_000_3610`
-reads the staged ahead position (`$c50b`/`$c50c`) and room (`$c508`), calls `Call_000_2ef1` to
+reads the staged ahead position (`$c50b`/`$c50c`) and room (`$c508`), calls `Call_000_2ef1_ReadRoomTileAndOverlay` to
 resolve its class into `$c241`, then `Call_000_364a` (the secret-passage carve-cursor
 comparison - see "The secret-passage mechanic" below; a match here `ret`s early, skipping the
 rest of `Call_000_3610`), and finally tests bit 7 of `$c241` (wall class): wall → `$c126=7`;
@@ -186,7 +186,7 @@ not a staircase.
 ### The room header's `+$0e` byte: a room's position on the floor's room grid
 
 Found while tracing item `$0c`'s teleport effect (see [Item System](Item-System)), which
-reuses this same conversion. `Call_000_2db5` reads a byte at offset `$0e` of the room header
+reuses this same conversion. `Call_000_2db5_RoomLocalToFloorGlobalPos` reads a byte at offset `$0e` of the room header
 the `$206b` word table points to, and decodes it as two 3-bit fields: bits 0-2 are the room's
 *column* on the floor's room grid, bits 3-5 its *row* (bits 6-7 unused/other-purpose, not
 decoded here). Combined with an in-room `(row, col)` pair the caller supplies (`e`/`d`), it
@@ -244,7 +244,7 @@ obviously distinct "double-tap counter" address.
 ### Decoding the room layout (useful for any future tile-geometry work)
 
 Room data lives in a WRAM buffer, resolved via a word-table lookup at ROM address `$2047`
-(mirroring `Call_000_2dfe`/`jr_000_2e0a`, called from `Call_000_2ef1`):
+(mirroring `Call_000_2dfe_ReadRoomTerrainTile`/`jr_000_2e0a`, called from `Call_000_2ef1_ReadRoomTileAndOverlay`):
 
 ```
 RoomBase = word[$2047 + 2 * $c500]     ; $c500 = current room index
@@ -325,7 +325,7 @@ points away from the room, towards the top-left).
 **A naming-space note on `$08`:** don't confuse this raw terrain byte (plain east wall, per
 the table above) with the *resolved tile class* `$08` referenced in the tile-class
 dispatcher table near the top of this page (which triggers the stairs-type lookup) - those
-are two different, unrelated number spaces (raw room byte vs. the class `Call_000_2ef1`
+are two different, unrelated number spaces (raw room byte vs. the class `Call_000_2ef1_ReadRoomTileAndOverlay`
 resolves it to), exactly the translation gap the Sprite Glossary's intro callout warns
 about. The coincidence that both happen to be `$08` is just that - a coincidence.
 
@@ -779,9 +779,9 @@ generic pass that calls `Call_001_759c`), and `Call_000_2981` unconditionally re
 itself, via three Fairy-quest-gated (`$c101==4`) sub-calls that only fire while `$c103 < 2`
 (see "`$c103`" below) and `$c27b != $ff`:
 
-- `Call_000_29ca` (bank 0 `$29ca`) writes terrain `$22` (Fairy Cage, confirmed in
+- `Call_000_29ca_PlaceFairyCage` (bank 0 `$29ca`) writes terrain `$22` (Fairy Cage, confirmed in
   `tools/sprite_index.yaml`) into the room at `$c426`, via the same room-tile writer
-  (`Call_000_12d9`) that `Call_000_299e` (just above it in the same `Call_000_2981` call
+  (`Call_000_12d9`) that `Call_000_299e_PlaceFloorStairs` (just above it in the same `Call_000_2981` call
   chain) uses to place the floor's stairs (`$10`) into the room at `$c423`. If `$c423 ==
   $c426` (stairs and cage land in the same room), the cage write runs *after* the stairs
   write and overwrites it - which is exactly why the existing [Item System](Item-System)

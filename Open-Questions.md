@@ -201,7 +201,7 @@ fastest way to contribute.
   cursor Fire (`$03`) uses, starting at the player's own position; on confirm, if the
   cursor cell is clear and floor-class, teleports the player there (the header-byte-decoded
   destination from the earlier reading was a misread - that byte is the room's own position
-  on the floor's room grid, used by `Call_000_2db5`'s coordinate conversion, which the warp
+  on the floor's room grid, used by `Call_000_2db5_RoomLocalToFloorGlobalPos`'s coordinate conversion, which the warp
   mechanic also uses). A player-aimed in-room teleport, matching the booklet's Tobu ("Fly")
   exactly. See [Item System](Item-System).
 - ~~**What is item `$0e`**~~ — resolved and corrected live: not a static "scan all 4
@@ -286,7 +286,7 @@ fastest way to contribute.
   items' names off the item-use menu shows the identical かいふく text for both (the wiki's
   older katakana カイフク for `$01` was just this page's own transliteration, not a real
   second form). The only traced difference is `$0b`'s on-screen icon flickering on a
-  different frame-counter bit during the animation (`Call_000_1066`, bank 0 `$1066`) -
+  different frame-counter bit during the animation (`Call_000_1066_CampStatsCommitRedraw`, bank 0 `$1066`) -
   cosmetic, not mechanical. So Kaifuku itself is Lucky-scaled (new fact), and `$0b` is a
   duplicate/leftover item ID, not a distinct item - see [Item System](Item-System); `$13`
   **confirmed live and by name as "Change"** - the real booklet's own text is "Transforms a
@@ -299,7 +299,7 @@ fastest way to contribute.
   [Monster System](Monster-System)) against `$c420` (just the current room number) rather
   than any explicit room-bounds check - confirmed with a live multi-monster, multi-room
   test (`save_004.state`, 5 monsters across 3 rooms: only the 2 belonging to the current
-  room changed). The replacement class is a floor-depth-indexed RNG pick (`Call_000_10c3`
+  room changed). The replacement class is a floor-depth-indexed RNG pick (`Call_000_10c3_RollReplacementMonsterClass`
   rolling between two candidates staged from a per-floor table at bank 1 `$794d`), not
   anything to do with `Call_000_2eb6` as first thought (that's an unrelated
   footprint/occupancy-grid cleanup step, not a respawn chooser). Live-tested: Crab

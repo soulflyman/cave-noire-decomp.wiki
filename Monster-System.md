@@ -121,7 +121,7 @@ size/weight *tier* rather than an arbitrary stat. It's read in two unrelated pla
   result is nonzero, runs extra animation handling (`Call_000_399c`) - consistent with
   "bigger/heavier monsters get an extra rendering step" (the multi-tile class-18 monster
   from `save_009` fits: table value `4`, nonzero).
-- Item `$13`'s effect (`Call_001_4b08`, see [Item System](Item-System)): subtracts this
+- Item `$13`'s effect (`Call_001_4b08_RemoveMonsterSlot`, see [Item System](Item-System)): subtracts this
   per-class value from a per-room counter for every matching monster found - i.e. the
   effect's "cost" or "impact" per monster scales with this same size/weight tier.
 
@@ -237,7 +237,7 @@ from the other). **Class is the far more reliable species axis.**
 **"Per-room tag" confirmed directly, both statically and live, while investigating item
 `$13`/Change** (see [Item System](Item-System)):
 
-- **Static proof.** Item `$13`'s own removal step (`Call_001_4b08`, bank 1 `$4b08`) reads
+- **Static proof.** Item `$13`'s own removal step (`Call_001_4b08_RemoveMonsterSlot`, bank 1 `$4b08`) reads
   the target slot's offset `$01` straight into `a`, uses it as an index into the room
   header table at bank 0 `$206b` (`Call_000_041a`, the same per-room-header table the warp
   mechanic reads), and subtracts a per-class size constant (table `$7915`) from *that
