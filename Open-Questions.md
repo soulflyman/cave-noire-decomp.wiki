@@ -297,8 +297,13 @@ fastest way to contribute.
   Whether Tarantula actually counts as "weaker" than Crab/Minotaur by the game's own
   metric isn't confirmed - its HP is higher than Crab's, though it also inflicts Poison -
   which is part of why the real booklet's plainer wording (no "weaker" claim) fits better;
-  `$20` confirmed to self-upgrade into item `$21` instantly, no animated effect state
-  observed. `$0e` is now also resolved and named - see the dedicated bullet above
+  `$20` **corrected**: not a real item at all - the dispatch table only has 31 entries
+  (`$01`-`$1f`); type `$20` is one index past the end and reads Kaifuku's own opcode bytes
+  as a bogus target address, landing in unrelated code that happens to execute `inc [hl]`
+  on the item's own inventory-slot byte before falling through further (the previously
+  observed "self-upgrade into `$21`, no animated effect" was real, but it's a table-overrun
+  artifact, not a designed mechanic - see [Item System](Item-System)'s `$20` row for the
+  full byte-level trace). `$0e` is now also resolved and named - see the dedicated bullet above
   (Faigaa). `$04`/`$05`/`$0c` remain only statically/structurally matched
   (Oriru/Ganseki/Tobu), not independently tied to an exact booklet name. See
   [Item System](Item-System).
