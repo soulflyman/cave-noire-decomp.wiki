@@ -184,28 +184,26 @@ fastest way to contribute.
   next cage). The quest progress counter (`$c16f`) incremented from `0` to `1` the instant
   the animation finished, and the exit door (`$11`) appeared in the same frame - same
   "door spawns on objective met" mechanic as the Monster quest, not Fairy-specific.
-- ~~**Ganseki item effect** (fill hole/rock barrier)~~ — matched statically to item `$05`:
-  its handler clears a hole/lava overlay flag at the facing cell and writes a replacement
-  tile ID into the room's tile grid, exactly matching the booklet's "creates a tile" text.
-  See [Item System](Item-System) "Partially understood" table. Still needs a live
-  savestate (standing next to a hole with `$05` in inventory) to confirm end-to-end, but the
-  static mechanism match is strong.
-- ~~**Oriru item effect** (place stairs on adjacent tile)~~ — matched statically to item
-  `$04` (not `$0c` as first guessed): checks current floor is below some max-floor limit,
-  clears any hole/lava overlay via the same routine `$05`/Ganseki uses, then writes raw
-  terrain `$10` (confirmed Stairs) directly into the room's tile grid, via the same
-  register-provenance as `$05`'s confirmed write (traced instruction-by-instruction, see
-  [Item System](Item-System)). Explains why `$04` scans for raw tile `$09` specifically -
-  see [Item System](Item-System) and the `$09` collision note below. Still needs a live
-  savestate to confirm end-to-end.
-- ~~What is item `$0c`, now that it's neither Ganseki nor Oriru~~ — **resolved**: opens the
-  same free-moving cursor Fire (`$03`) uses, starting at the player's own position; on
-  confirm, if the cursor cell is clear and floor-class, teleports the player there (the
-  header-byte-decoded destination from the earlier reading was a misread - that byte is the
-  room's own position on the floor's room grid, used by `Call_000_2db5`'s coordinate
-  conversion, which the warp mechanic also uses). A player-aimed in-room teleport - a strong
-  structural match for Tobu ("Fly"), though the item-screen name isn't independently
-  confirmed. See [Item System](Item-System).
+- ~~**Ganseki item effect** (fill hole/rock barrier)~~ — resolved and name live-confirmed:
+  item `$05`'s item-use menu shows がんせき/Ganseki directly; its handler clears a hole/lava
+  overlay flag at the facing cell and writes a replacement tile ID into the room's tile
+  grid, exactly matching the booklet's "creates a tile" text. See [Item System](Item-System).
+- ~~**Oriru item effect** (place stairs on adjacent tile)~~ — resolved and name
+  live-confirmed: item `$04`'s item-use menu shows おりる/Oriru directly (not `$0c` as first
+  guessed). Checks current floor is below some max-floor limit, clears any hole/lava
+  overlay via the same routine `$05`/Ganseki uses, then writes raw terrain `$10` (confirmed
+  Stairs) directly into the room's tile grid, via the same register-provenance as `$05`'s
+  confirmed write (traced instruction-by-instruction, see [Item System](Item-System)).
+  Explains why `$04` scans for raw tile `$09` specifically - see [Item System](Item-System)
+  and the `$09` collision note below.
+- ~~What is item `$0c`, now that it's neither Ganseki nor Oriru~~ — **resolved, name
+  live-confirmed**: item-use menu shows とぶ/Tobu directly. Opens the same free-moving
+  cursor Fire (`$03`) uses, starting at the player's own position; on confirm, if the
+  cursor cell is clear and floor-class, teleports the player there (the header-byte-decoded
+  destination from the earlier reading was a misread - that byte is the room's own position
+  on the floor's room grid, used by `Call_000_2db5`'s coordinate conversion, which the warp
+  mechanic also uses). A player-aimed in-room teleport, matching the booklet's Tobu ("Fly")
+  exactly. See [Item System](Item-System).
 - ~~**What is item `$0e`**~~ — resolved and corrected live: not a static "scan all 4
   neighbors" effect after all - it opens its own free-moving aim cursor (`$c125=$0b`,
   starting at the player's own position, moved with the shared direction-offset table),
@@ -267,32 +265,37 @@ fastest way to contribute.
   address `$525c`, the confirmed shared no-op handler also used by `$10`/`$11` (gold) and
   `$12` - using any of these four items does nothing. This rules them out as "Fly" or
   "transforms a monster", which must be among the IDs with known-but-unnamed behavior
-  instead. See [Item System](Item-System) "Resolved: the remaining dispatch entries are
-  no-ops".
-- ~~**`$08`/`$09`/`$0b`/`$13`/`$20`: known behavior but unconfirmed exact name**~~ —
-  live-tested this session (poking each ID into inventory slot 0 of an existing savestate,
-  then running the real use-item input macro - see [Item System](Item-System) for the full
-  results): `$08`/`$09` confirmed exactly as predicted (dungeon-level-scaled temporary
-  attack/defense buffs, independently corroborated by the real instruction booklet's own
-  wording ("Increases Attack/Defense skill for a number of turns as determined by the
-  level"); `$0b` **overturned** - it's a Lucky-scaled *heal* (HP += Lucky, clamped to max HP),
-  not a permanent Lucky increase, commit site now found (`$c51b`=6 selects `$c120` in a
-  7-entry stat-animation table at bank 1 `$5de8`); **and corrected further this session:
-  `$0b` turns out to be the exact same effect as `$01`/Kaifuku**, not just the same kind of
-  effect - Kaifuku's own dispatch entry runs the identical shared heal-by-Lucky code, and
-  selectors 0 (Kaifuku) and 6 (`$0b`) resolve to the same stat and the same completion
-  sound in the commit-state tables. The only traced difference is `$0b`'s on-screen icon
-  flickering on a different frame-counter bit during the animation (`Call_000_1066`,
-  bank 0 `$1066`) - cosmetic, not mechanical. So Kaifuku itself is Lucky-scaled (new fact),
-  and `$0b` is most likely a duplicate/leftover item ID rather than a distinct item - see
-  [Item System](Item-System); `$13` **confirmed live and by name as
-  "Change"** - the real booklet's own text is "Transforms a monster in the room" (no
-  "weaker" qualifier - that's a separate StrategyWiki paraphrase, not fully borne out by
-  the evidence, see [Item System](Item-System)). Confirming it uncovered a loose end:
-  the monster array actually spans the whole floor at once, and `$13`'s "room" scoping
-  comes from matching each monster's offset `$01` (previously thought to be a species
-  "type", now confirmed to really be a room-of-origin tag, directly proven by `$13`'s own
-  removal code indexing a per-room header table with it - see
+  instead. The item-screen name test backs this up at the display layer too: poking each of
+  the four into a slot and opening the item-use menu shows the same generic placeholder icon
+  with no readable name text for all of them - consistent with unused/cut IDs. See
+  [Item System](Item-System) "Resolved: the remaining dispatch entries are no-ops".
+- ~~**`$04`/`$05`/`$08`/`$09`/`$0b`/`$0c`/`$13`/`$20`: known behavior but unconfirmed exact
+  name**~~ — live-tested across two sessions (poking each ID into an inventory slot and
+  reading its item-use menu name): `$04`/`$05`/`$08`/`$09`/`$0c` all now have their exact
+  item-screen name confirmed, settling what had only been strong structural/mechanism
+  matches: `$04` = おりる/Oriru, `$05` = がんせき/Ganseki, `$08` = こうげき/Kougeki (atk 5→9 on
+  use, matching the booklet's level-scaled attack-buff wording), `$09` = まもり/Mamori (def
+  4→8, the booklet's matching defense-buff wording), `$0c` = とぶ/Tobu (the in-room teleport
+  effect, matching the booklet's "Fly" description exactly). `$0b` **overturned** - it's a
+  Lucky-scaled *heal* (HP += Lucky, clamped to max HP), not a permanent Lucky increase,
+  commit site found (`$c51b`=6 selects `$c120` in a 7-entry stat-animation table at bank 1
+  `$5de8`); **and settled further: `$0b` turns out to be the exact same effect as
+  `$01`/Kaifuku, down to the displayed name** - Kaifuku's own dispatch entry runs the
+  identical shared heal-by-Lucky code, selectors 0 (Kaifuku) and 6 (`$0b`) resolve to the
+  same stat and the same completion sound in the commit-state tables, and reading both
+  items' names off the item-use menu shows the identical かいふく text for both (the wiki's
+  older katakana カイフク for `$01` was just this page's own transliteration, not a real
+  second form). The only traced difference is `$0b`'s on-screen icon flickering on a
+  different frame-counter bit during the animation (`Call_000_1066`, bank 0 `$1066`) -
+  cosmetic, not mechanical. So Kaifuku itself is Lucky-scaled (new fact), and `$0b` is a
+  duplicate/leftover item ID, not a distinct item - see [Item System](Item-System); `$13`
+  **confirmed live and by name as "Change"** - the real booklet's own text is "Transforms a
+  monster in the room" (no "weaker" qualifier - that's a separate StrategyWiki paraphrase,
+  not fully borne out by the evidence, see [Item System](Item-System)). Confirming it
+  uncovered a loose end: the monster array actually spans the whole floor at once, and
+  `$13`'s "room" scoping comes from matching each monster's offset `$01` (previously thought
+  to be a species "type", now confirmed to really be a room-of-origin tag, directly proven
+  by `$13`'s own removal code indexing a per-room header table with it - see
   [Monster System](Monster-System)) against `$c420` (just the current room number) rather
   than any explicit room-bounds check - confirmed with a live multi-monster, multi-room
   test (`save_004.state`, 5 monsters across 3 rooms: only the 2 belonging to the current
@@ -311,10 +314,9 @@ fastest way to contribute.
   on the item's own inventory-slot byte before falling through further (the previously
   observed "self-upgrade into `$21`, no animated effect" was real, but it's a table-overrun
   artifact, not a designed mechanic - see [Item System](Item-System)'s `$20` row for the
-  full byte-level trace). `$0e` is now also resolved and named - see the dedicated bullet above
-  (Faigaa). `$04`/`$05`/`$0c` remain only statically/structurally matched
-  (Oriru/Ganseki/Tobu), not independently tied to an exact booklet name. See
-  [Item System](Item-System).
+  full byte-level trace). `$0e` was resolved and named in an earlier session too (Faigaa).
+  Every item ID this project has traced the use-dispatch behavior for now has its exact
+  item-screen name settled as well. See [Item System](Item-System).
 - ~~**Item `$06` may not actually be an attack buff**~~ — resolved and live-confirmed this
   session: `$06` is a permanent **+1 Lucky**, applied automatically on pickup (bank 1
   `$52e7`, dispatched via `$50ac`, not `Call_001_5190_ItemUseEffectDispatch`), not an
