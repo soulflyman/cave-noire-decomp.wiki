@@ -87,6 +87,17 @@ fastest way to contribute.
   (the write tables, the bit-7-of-class neighbor check, and the cross-savestate geometric
   confirmation against `terrain_id_25_0005.state` and `c125_state_10_0001.state`).
   `sprite_index.yaml`'s `0x25` entry updated accordingly.
+- **The carve mechanism's remaining write-table entries `$26`-`$29`** (the "one perpendicular
+  side solid" partial variants of `$24`/`$25`) are now also identified: `$26`/`$27` (the
+  `$402d` table's index 1/2, north/south-axis corridor walled east-only/west-only
+  respectively) checked out exactly against live sightings already in
+  `scratch/states/autowalker/` (`terrain_id_26_0017.state`, `terrain_id_27_0020.state`).
+  `$28`/`$29` (the `$4086` table's index 1/2, predicted "walled north-only"/"walled
+  south-only") did **not** - the only sightings found (`item_type_00_0012.state`) show both
+  neighbors solid at every occurrence, so they're likely also reused as plain static
+  corridor-wall decoration outside the runtime carve; left `Open` in `sprite_index.yaml` with
+  the write table itself still solidly confirmed. See [Dungeon Mechanics](Dungeon-Mechanics)
+  "The secret-passage mechanic" for the detail.
 - **Side note from the above: `$c125=0x0a` is an undocumented dispatcher state**, seen on
   load of `c125_state_10_0001.state` - it ignored directional input entirely and cleared to
   idle (`$c125=1`) on a single B press, same as the documented wall-bump/popup states' dismiss

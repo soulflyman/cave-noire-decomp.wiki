@@ -248,6 +248,10 @@ points away from the room, towards the top-left).
 | `$11` | **Dungeon exit (Door)** - see "Dungeon exit" below | Confirmed (user-reported, independently corroborated) |
 | `$24` | **Secret-passage carved cell, north/south corridor** (walled east and west) - the tile revealed once a hidden wall has been bumped and the carve finishes; user-reported, and now also code-traced to bank 1 `$402d`'s write table (see "The secret-passage mechanic" below) | Confirmed (user-reported; write table independently code-traced) |
 | `$25` | **Secret-passage carved cell, east/west corridor** (walled north and south) - the perpendicular-axis counterpart of `$24`, written by bank 1 `$4086`'s table (read directly from ROM; mgbdis misdecodes it as code) and confirmed geometrically against two independent savestates - see "The secret-passage mechanic" below for the full trace | Confirmed (static trace + cross-savestate geometric confirmation) |
+| `$26` | **Secret-passage carved cell, north/south corridor, walled east only** (west open) - the `$402d` table's index-1 output | Confirmed (write table code-traced; neighbor pattern matched exactly live) |
+| `$27` | **Secret-passage carved cell, north/south corridor, walled west only** (east open) - the `$402d` table's index-2 output | Confirmed (write table code-traced; neighbor pattern matched exactly live) |
+| `$28` | Carve write-table output (`$4086` table, index 1) - predicted "walled north only", but the only live sightings found show both neighbors solid; may also be reused as static decoration | Open (write table confirmed, geometric meaning unconfirmed) |
+| `$29` | Carve write-table output (`$4086` table, index 2) - predicted "walled south only", but the only live sightings found show both neighbors solid; may also be reused as static decoration | Open (write table confirmed, geometric meaning unconfirmed) |
 | `$1a` | Same dense wavy texture field as the confirmed Lava/pillar room (`$1b`/`$15`/`$16`/`$19`) - another tile in that same cluster | Plausible, same room family as the confirmed Lava, untested individually |
 | `$15`, `$16`, `$17` | **Bridge deck** - the walkable crossing surface of the lava bridge, which `$1b` (the pillar/pier) sits below | Confirmed live - stepped onto each individually, no HP loss |
 | `$19` | **Lava field** (same texture as `$1b`) - lethal; once stepped on, movement input stops registering and HP drains to `0` (not escapable) | Confirmed live (twice) - stood on it by accident both times, HP drained `10`→`0`, game over |
@@ -469,7 +473,19 @@ corridor cell boxed in by solid walls above and below, and `$24` is its vertical
 boxed in by solid walls to the east and west. For the other two indices: in `$4031`'s check,
 bit 0 is the north neighbor and bit 1 the south, so `$28` means "north wall only" and `$29`
 "south wall only"; in `$3fee`'s check, bit 0 is the east neighbor and bit 1 the west, so `$26`
-means "east wall only" and `$27` "west wall only" - none of the four tested individually yet.
+means "east wall only" and `$27` "west wall only". Checked against every existing savestate
+under `scratch/states/`: `$26` and `$27` both appear and match the predicted pattern exactly -
+`terrain_id_26_0017.state` room `$01` `(1,2)` has a non-solid (`$09`) west neighbor and a
+solid (`$05`) east neighbor; `terrain_id_27_0020.state` room `$01` `(1,13)` has the mirror
+pattern, solid west / non-solid east. `$28`/`$29` do **not** hold up the same way: the only
+two live sightings found (`item_type_00_0012.state`, room `$01` `(11,6)-(11,7)` and room `$04`
+`(3,6)-(3,7)`, both straight corridor runs) have both north and south neighbors solid at every
+`$28`/`$29` cell, contradicting the "one side open" prediction for both IDs. These sightings
+predate this investigation and aren't known to come from a fresh carve, so the likely
+explanation is that `$28`/`$29` are also reused as ordinary hand-placed corridor-wall
+decoration in static room data, independent of whatever the runtime carve would have written
+for that exact neighbor configuration - the write table itself is still solidly code-traced,
+just not its geometric meaning in general room data.
 Confirmed geometrically against two independent, unrelated savestates: in `0005`, room `$01`'s
 east cursor pair and the linked neighbor room `$02`'s west cursor pair are both `($80,$80)`
 (both sides finished), and room `$02` has a `$25` cell at `(5,0)` - the mirror of room `$01`'s
