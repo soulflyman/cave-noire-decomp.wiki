@@ -2,16 +2,38 @@
 
 ## The tile-class dispatcher
 
-After every player move, `Call_000_2ef1` (bank 0) resolves the tile ahead into a "tile
-class" (`$c241 and $7f`), and a dispatcher in the movement-execution code (around `$3698`,
-bank 0) sets the main state machine (`$c126`) based on it:
+**Not a per-move handler - this is the A-button "interact with the tile I'm standing on"
+dispatcher.** Previously framed as running "after every move"; corrected after live-hooking
+both candidate functions in PyBoy (idle state, `terrain_id_12_0002.state`): pressing a
+direction fires `$357d`/`Call_000_3610` only, while pressing A fires `$3696` only (confirmed
+`$c126` ends up `4` - "anything else" - on plain floor; the `$33d9` table's own entry 4
+(`$34d4`: `ld a,$02; ld [$c125],a`) then turns that into `$c125=2`, the already-documented
+item-use popup - i.e. "A with nothing special underfoot opens the item menu"). Both paths are
+reached from the same per-frame input table (bank 0 `$33f9`, read via `Call_000_33f5` -
+entries 1-4 point to `$357d` for Right/Left/Up/Down, entry 5 to `$3696` for A, entry 6 to
+`$372e` for B; `$c512` itself has only one literal-address writer found in any of the 8 banks,
+`Call_000_3392`, setting it to `1 + index of the lowest newly-pressed bit in $c00f & $3f`), but
+`$3696` resolves the class of the player's *current* cell (`$c503`/`$c504`), not the
+staged-ahead one (`$c50b`/`$c50c`) `$357d`'s path uses. Live-confirmed for stairs too
+(`save_002.state`: walking two steps right onto the raw `$10` stairs tile fired only `$3610`
+with no floor change; pressing A on it then fired only `$3696`, and `$c104` incremented
+`1`→`2`, `$c100` changed to `4` - a real floor transition). Warp is code-confirmed A-only: the
+`cp $0b` branch's only target, `jr_000_36c5`, is the only call site found for
+`Call_001_408a_WarpToOtherRoom` in any bank. Item pickup already requires a separate A press
+per the chest-flow section below -
+so "press A on stairs/an item/a warp tile" is live-confirmed or code-certain for three of the
+four; the exit door (class `$08`, raw `$11`) is inferred by analogy (same dispatcher, same
+per-current-cell resolution) but not separately tested. `Call_000_2ef1` (bank 0) is the shared
+tile-class resolver both paths call; `$3696` just happens to be the one that holds the richer
+`$07`/`$08`/`$0a`/`$0b` branch table below. See "The real per-move resolver" further down for
+what `$357d`/`Call_000_3610` actually do instead.
 
 | Tile class | Result | Mechanic | Confidence |
 |---|---|---|---|
-| `$08` | Calls `$5d40` (quest-type table), then transitions state | **Stairs** | Confirmed (reuses the already-verified floor-depth routine). Note: the raw tile that actually maps to this class is `$11` (**Dungeon exit/Door**), not the visually-named "stairs down" tile `$10` - see "Where the raw tile → class mapping actually lives" below |
-| `$0a` | Jumps into the item-pickup code | **Item/chest pickup** | Confirmed (see [Item System](Item-System) and chest flow below) |
-| `$0b` | Calls `$408a` | **Warp** (see below) | Plausible, not dynamically tested |
-| `$07` | Sets state `3` | The handler itself just resets `$c125` to idle and sets `$c10a=1`; triggered by raw tile `$10` (**Stairs down**) - see "Where the raw tile → class mapping actually lives" below | Partially resolved - what `$c10a=1` then gates elsewhere is still open |
+| `$08` | Calls `$5d40` (quest-type table), then transitions state | **Dungeon exit (Door)** - the raw tile that maps to this class is `$11`, not the visually-named "stairs down" tile `$10` - see "Where the raw tile → class mapping actually lives" below | Confirmed (reuses the already-verified floor-depth routine) |
+| `$0a` | Jumps into the item-pickup code | **Item/chest pickup** | Confirmed (see [Item System](Item-System) and chest flow below) - also A-only, per the chest flow's own "press A to collect" step |
+| `$0b` | Calls `$408a` | **Warp** | Code-confirmed as A-only: the only call site for `Call_001_408a_WarpToOtherRoom` found in any bank is this `cp $0b` branch; not separately live-tested (stairs was, see the `$07` row) |
+| `$07` | Sets state `3` | **Stairs down** (raw tile `$10`) - the handler itself just resets `$c125` to idle and sets `$c10a=1`; **live-confirmed end-to-end** on `save_002.state`: A on the raw `$10` tile set `$c126=3`, which then set `$c104` (floor depth) from `1`→`2` and `$c100` to `4` - a real floor descent | Confirmed effect; the code that reads `$c10a=1` and performs the descent is located (bank 0 `$0b50`, its own `RST_00` jump table - also fed by `$c10a=2`, written at `$348c`/the `$3e89` secret-passage fallback, so it's multi-valued, not a boolean) but not traced |
 | anything else | Sets state `4` | No special action here. Not a walkability claim - walls (`$80` masks to `$00`), lava (`$02`), and the confirmed-solid pillar body (`$05`) all land in this same row too (see below) | — |
 
 ### Where the raw tile → class mapping actually lives
@@ -21,8 +43,9 @@ a raw tile byte with bit 7 clear (plain terrain, not an item/chest overlay), `cl
 ROM[$2d8b + raw]` (bank 0, fixed at file offset `$0000`-`$3fff`, so readable directly out of
 `src/game.gb` with no bank-switch math needed).
 
-In *this specific dispatcher* (bank 0 `$3696`, not `$3698` - confirmed by reading the raw ROM
-bytes directly, since mgbdis misdecodes the few bytes right before it), the class value only
+In *this specific dispatcher* (bank 0 `$3696` - confirmed by reading the raw ROM bytes
+directly, since mgbdis misdecodes the few bytes right before it, and by the table bytes at
+`$33f9`-`$3406` pinning it to input table entry 5, i.e. A), the class value only
 changes anything for the four specific numbers (`$07`/`$08`/`$0a`/`$0b`) it branches on -
 everything else falls through to the same "anything else" row regardless of its exact
 number, so two tiles sharing a class aren't necessarily identical *with respect to this
@@ -45,6 +68,24 @@ collision, partially traced" below).
 Still a cheap way to rule out the four *specific* mechanics this dispatcher special-cases
 (floor-depth transition, item pickup, warp, and the idle-reset-plus-`$c10a=1` state `3`) for
 an untested tile, just not a walkability oracle on its own.
+
+### The real per-move resolver
+
+Live-confirmed to be `$357d` → `Call_000_3610`, not `$3696` (see above). `$357d` (input table
+entry 1-4) reads a per-direction `(dx,dy)` pair from a table at `$368e` (indexed by
+`$c512 - 1`), applies it to the current position (`$c501`/`$c502`) to stage the ahead position
+(`$c509`/`$c50a`), then calls `Call_000_2ddc` (not traced - presumably where `$c508`,
+`$c50b`/`$c50c` get derived from `$c509`/`$c50a`, since `Call_000_3610` reads those directly),
+`Call_000_35ab` (monster-ahead check) and `Call_000_35ce` (closed-chest-ahead check) - each
+able to `ret nc` and skip the rest - before falling into `Call_000_3610`. `Call_000_3610`
+reads the staged ahead position (`$c50b`/`$c50c`) and room (`$c508`), calls `Call_000_2ef1` to
+resolve its class into `$c241`, then `Call_000_364a` (the secret-passage carve-cursor
+comparison - see "The secret-passage mechanic" below; a match here `ret`s early, skipping the
+rest of `Call_000_3610`), and finally tests bit 7 of `$c241` (wall class): wall → `$c126=7`;
+otherwise calls `$00d9` with `$40` when the *unmasked* class is exactly `$01` (not
+independently confirmed as sound, same caveat as elsewhere on this page) and sets `$c126=1`,
+bumped to `2` if the move crossed into a different room (`$c508` vs `$c500`). No
+`$07`/`$08`/`$0a`/`$0b` branch here at all - those are specific to `$3696`'s A-button path.
 
 ## Chest/item pickup flow
 
@@ -421,7 +462,8 @@ walking into it.
 guessed - traced one concrete path that recomputes it. On directional input (`$c512` = `$1`-
 `$4`, one of the four move-attempt entries in `Call_000_33f5`'s own small table at `$33f9` -
 entry `$0` → `$3577`, clears `$c126` for idle, and entry `$5` → the `$3696` current-tile
-dispatcher above, not traced here) the engine stages a candidate
+dispatcher above, now fully traced in "The tile-class dispatcher"/"The real per-move
+resolver") the engine stages a candidate
 move, then tries, in order: a monster-ahead check (`Call_000_35ab`) and a closed-chest-ahead
 check (`Call_000_35ce`) - each one fully handles the move itself
 (attack-target select / chest select) and stops here if it applies. Only if *neither*

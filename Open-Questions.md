@@ -108,20 +108,25 @@ fastest way to contribute.
   `$3d33`; A continues via bank 1 `$5758`, B cancels via bank 0 `$3ce8`) - see
   [Item System](Item-System)'s `$14` row for the full live-confirmed trace. Added to
   `known_ids.py`'s `C125_STATES`.
-- **Tile class `$07`'s mechanic (sets `$c126` state `3`)**: found to be what raw tile `$10`
-  ("stairs down", already confirmed live as a visual stairs tile) actually triggers - the
-  dispatcher's own `$08` row (which really is confirmed as the floor-depth/quest-type
-  transition) turns out to be triggered by raw `$11` (the door/exit tile) instead, found
-  while tracing `$25`'s class. The `$c126=3` handler itself (bank 0 `$34c9`, entry 3 of the
-  `$33d9` table) just resets `$c125` to idle (`0`) and sets `$c10a=1` - what `$c10a` then
-  selects/gates elsewhere is unestablished. See [Dungeon Mechanics](Dungeon-Mechanics)
+- ~~Tile class `$07`'s mechanic (sets `$c126` state `3`)~~ — **live-confirmed end-to-end**:
+  raw tile `$10` ("stairs down") triggers it (the dispatcher's own `$08` row, the
+  floor-depth/quest-type transition, is actually triggered by raw `$11`, the door/exit tile,
+  instead). The `$c126=3` handler itself (bank 0 `$34c9`) just resets `$c125` to idle and sets
+  `$c10a=1`; tested live on `save_002.state` by pressing A on the stairs tile - `$c104` (floor
+  depth) incremented `1`→`2` and `$c100` changed to `4`, a real floor descent. The reader is
+  now located too: bank 0 `$0b50` has its own `RST_00` jump table on `$c10a`, also fed by
+  `$c10a=2` (written at `$348c` and the `$3e89` secret-passage fallback, so it's multi-valued,
+  not a boolean) - not traced further. See [Dungeon Mechanics](Dungeon-Mechanics)
   "The tile-class dispatcher".
-- **This dispatcher's actual entry condition**: found while fixing its address above (bank 0
-  `$3696`, not `$3698`) that it's one of `Call_000_33f5`'s own table entries (`$c512=5`), and
-  that it reads the tile class of the player's *current* cell (`$c503`/`$c504`), not the one
-  ahead - in tension with [Dungeon Mechanics](Dungeon-Mechanics)' framing of it as resolving
-  "the tile ahead" after every move. Not reconciled yet - needs tracing what sets `$c512=5`
-  (possibly a still-standing "press A to interact" input) versus the other table entries.
+- ~~This dispatcher's actual entry condition~~ — **resolved**: `$3696` is the A-button
+  "interact with the current tile" dispatcher (`$c512=5`, confirmed by the raw table bytes at
+  bank 0 `$33f9`-`$3406`), not a per-move handler - `$c512=1`-`4` (the four directions) instead
+  reach `$357d`/`Call_000_3610`, the actual per-move tile-ahead resolver. Live-confirmed by
+  hooking both addresses in PyBoy (`terrain_id_12_0002.state`): a direction press fired
+  `$357d`+`$3610` only; an A press fired `$3696` only, and landed in `$c126=4` → `$c125=2`
+  (the item-use popup), exactly matching "A with nothing special underfoot opens the item
+  menu". [Dungeon Mechanics](Dungeon-Mechanics)' "The tile-class dispatcher" section rewritten
+  accordingly, with a new "The real per-move resolver" subsection for `$357d`/`Call_000_3610`.
 - **A room with an archway/door-like decorative structure also has a raw tile with bit 7
   set and the low 7 bits all zero** (seen in a gearboy-mcp session's warp-destination room,
   one cell left of the archway's visual center): approaching it opens combat/pickup
