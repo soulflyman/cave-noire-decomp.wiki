@@ -202,8 +202,16 @@ IDs does nothing in the dispatch table** - this refutes the earlier "Fly"/"Trans
 monster" hypothesis for them, since a real effect would need its own dispatch entry rather
 than the common do-nothing stub. The item-screen name test (poke into a slot, open the use
 menu) backs this up at the display layer too: all four show the same generic placeholder
-icon with no readable name text, unlike every real item tested, which is consistent with
-these being unused/cut IDs rather than disguised real effects. `$10`/`$11` are explained
+icon (a scroll sprite) with no readable name text, unlike every real item tested, which is
+consistent with these being unused/cut IDs rather than disguised real effects. **Traced to
+source**: the item-use popup's icon draws from a 32-byte icon-group table in bank 0 at
+`$2d6b` (index = item type ID, read by `Call_000_3a8f`, called from the `$c125=2` popup's
+own redraw path - see the decoded table in `src/bank_000.asm`'s comment above it). Each
+byte maps (via a nibble-swap-and-mask) to one of several shared tile groups rather than a
+unique icon per item; `$0f`/`$15`/`$16`/`$17` all land in the exact same group as `$04`
+(Oriru), `$05` (Ganseki), and `$0b` (the Kaifuku duplicate) - the already-documented
+"generic scroll" icon (see the "unidentified scroll" section above) - rather than any
+icon tied to gold or a dedicated graphic of their own. `$10`/`$11` are explained
 separately (loose gold piles, see [Dungeon Mechanics](Dungeon-Mechanics) - they skip the
 item-use dispatch entirely since they're never actually picked up into inventory as a plain
 item).
