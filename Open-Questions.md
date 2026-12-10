@@ -198,11 +198,14 @@ fastest way to contribute.
   [Item System](Item-System)). Explains why `$04` scans for raw tile `$09` specifically -
   see [Item System](Item-System) and the `$09` collision note below. Still needs a live
   savestate to confirm end-to-end.
-- **What is item `$0c`, now that it's neither Ganseki nor Oriru**: teleports the player to a
-  position decoded from the current room's own `$206b` header (offset `$0e`), gated on the
-  facing cell being clear and floor-class. No tile-grid write found. Closest booklet match is
-  Tobu ("Fly"), but the destination isn't random/anywhere-in-room, it's a fixed per-room slot
-  - doesn't cleanly fit either description. See [Item System](Item-System).
+- ~~What is item `$0c`, now that it's neither Ganseki nor Oriru~~ — **resolved**: opens the
+  same free-moving cursor Fire (`$03`) uses, starting at the player's own position; on
+  confirm, if the cursor cell is clear and floor-class, teleports the player there (the
+  header-byte-decoded destination from the earlier reading was a misread - that byte is the
+  room's own position on the floor's room grid, used by `Call_000_2db5`'s coordinate
+  conversion, which the warp mechanic also uses). A player-aimed in-room teleport - a strong
+  structural match for Tobu ("Fly"), though the item-screen name isn't independently
+  confirmed. See [Item System](Item-System).
 - **What is item `$0e`, now that it's not Oriru either**: examines all 4 neighbors for
   terrain class `>1`, then funnels into the same generic adjacent-monster-hit check ordinary
   combat uses (traced the `$c540`=5 sub-handler at bank 1 `$43af`) - reads as an

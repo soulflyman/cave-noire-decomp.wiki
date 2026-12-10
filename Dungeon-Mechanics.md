@@ -74,9 +74,12 @@ an untested tile, just not a walkability oracle on its own.
 Live-confirmed to be `$357d` → `Call_000_3610`, not `$3696` (see above). `$357d` (input table
 entry 1-4) reads a per-direction `(dx,dy)` pair from a table at `$368e` (indexed by
 `$c512 - 1`), applies it to the current position (`$c501`/`$c502`) to stage the ahead position
-(`$c509`/`$c50a`), then calls `Call_000_2ddc` (not traced - presumably where `$c508`,
-`$c50b`/`$c50c` get derived from `$c509`/`$c50a`, since `Call_000_3610` reads those directly),
-`Call_000_35ab` (monster-ahead check) and `Call_000_35ce` (closed-chest-ahead check) - each
+(`$c509`/`$c50a`), then calls `Call_000_2ddc` - now traced (while tracing item `$0c`'s
+teleport effect below): it's the inverse of `Call_000_2db5` (see "The room header's `+$0e`
+byte" below), converting the floor-global `$c509`/`$c50a` back into an in-room `$c50b`/`$c50c`
+pair plus a new room index `$c508` (via a lookup table at `$c4c0`, indexed by the floor-grid
+row/col the global position decodes to - not traced further), `Call_000_35ab` (monster-ahead
+check) and `Call_000_35ce` (closed-chest-ahead check) - each
 able to `ret nc` and skip the rest - before falling into `Call_000_3610`. `Call_000_3610`
 reads the staged ahead position (`$c50b`/`$c50c`) and room (`$c508`), calls `Call_000_2ef1` to
 resolve its class into `$c241`, then `Call_000_364a` (the secret-passage carve-cursor
@@ -179,6 +182,25 @@ template seen on floor B1F. Standing on it and pressing A triggered exactly this
 "what is raw tile `$20`" question from [Open Questions](Open-Questions) and also the
 "quest 1/level 1 room has no stairs" mystery: this room's floor-transition point is a warp,
 not a staircase.
+
+### The room header's `+$0e` byte: a room's position on the floor's room grid
+
+Found while tracing item `$0c`'s teleport effect (see [Item System](Item-System)), which
+reuses this same conversion. `Call_000_2db5` reads a byte at offset `$0e` of the room header
+the `$206b` word table points to, and decodes it as two 3-bit fields: bits 0-2 are the room's
+*column* on the floor's room grid, bits 3-5 its *row* (bits 6-7 unused/other-purpose, not
+decoded here). Combined with an in-room `(row, col)` pair the caller supplies (`e`/`d`), it
+computes `$c50a = (byte & 7) * $0a + col` and `$c509 = ((byte >> 3) & 7) * 8 + row` - i.e. it
+converts an in-room tile coordinate into a floor-global one (`$0a`/`8` matching the room's own
+10x8 tile extent, see "Decoding the room layout" below). Confirmed on `save_002.state`: room
+`2`'s header `+$0e` byte is `$f9` (low 6 bits decode to row `7`, col `1`), and combined with
+the player's actual in-room position reproduces their real global position (`$c501`/`$c502` =
+59/13) exactly. This is the *same* function `Jump_001_40de_FinalizeWarp` (above) calls to
+stage a warp's destination coordinates - so warp and item `$0c`'s teleport share this
+room-to-floor-global conversion, not a per-room "destination slot" as earlier read. Its
+inverse, `Call_000_2ddc` (floor-global → room index + in-room coordinate, via a `$c4c0`
+lookup table), is what every ordinary movement step uses too - see "The real per-move
+resolver" above.
 
 ## Floor warning icons
 
