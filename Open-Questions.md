@@ -206,10 +206,14 @@ fastest way to contribute.
   conversion, which the warp mechanic also uses). A player-aimed in-room teleport - a strong
   structural match for Tobu ("Fly"), though the item-screen name isn't independently
   confirmed. See [Item System](Item-System).
-- **What is item `$0e`, now that it's not Oriru either**: examines all 4 neighbors for
-  terrain class `>1`, then funnels into the same generic adjacent-monster-hit check ordinary
-  combat uses (traced the `$c540`=5 sub-handler at bank 1 `$43af`) - reads as an
-  auto-targeted attack effect, not "transforms a monster". See [Item System](Item-System).
+- ~~**What is item `$0e`**~~ — resolved and corrected live: not a static "scan all 4
+  neighbors" effect after all - it opens its own free-moving aim cursor (`$c125=$0b`,
+  starting at the player's own position, moved with the shared direction-offset table),
+  and A checks a 2x2 area around the *cursor's current position* for terrain class `>1`
+  before funneling into the generic adjacent-monster-hit check (`$c540`=5, bank 1 `$43af`).
+  Confirmed live: aiming it at an adjacent monster and confirming dealt lethal damage in
+  one hit (HP 5→0, slot zeroed) - a cursor-aimed attack effect, not a transform. See
+  [Item System](Item-System).
 - ~~**The "real" two-phase treasure chest**~~ — resolved: it's the same `$d500`
   tile-overlay mechanism after all, the bit 7 meaning was just initially read backwards.
   Bit 7 set = still-closed chest (select with direction + A opens it, revealing the item
@@ -259,20 +263,32 @@ fastest way to contribute.
   "transforms a monster", which must be among the IDs with known-but-unnamed behavior
   instead. See [Item System](Item-System) "Resolved: the remaining dispatch entries are
   no-ops".
-- **~7 item type IDs with known behavior but unconfirmed exact name**: `$04`/`$05`/`$08`/
-  `$09`/`$0b`/`$0c`/`$0e`/`$13`/`$20` (see [Item System](Item-System) "Partially understood"
-  for what each one's code actually does - a real master dispatch table was found at
-  `Call_001_5190_ItemUseEffectDispatch`, bank 1 `$5190`). `$14` = Kagi is a confident static
-  deduction from that same table but still not live-confirmed. `$13` and `$20` are now also
-  fully traced statically: `$13` scans all 36 monster slots for a type match against
-  `$c420` and decrements a per-room/per-type counter for each hit (plausible repel/banish
-  effect); `$20` **increments its own inventory slot in place** (turning it into the
-  never-otherwise-seen item `$21`) and then scans the room's tiles for something before
-  showing a visual effect - unusually, it's not a normal "use and consume" item at all. For
-  each: a savestate with that specific item in inventory (`wInventory`, `$c140`-`$c147`),
-  then use it and watch what actually happens on screen.
-- **Still fully unidentified**: Tobu (warp), Gold (no slot - see `$10`/`$11` in
+- ~~**`$08`/`$09`/`$0b`/`$13`/`$20`: known behavior but unconfirmed exact name**~~ —
+  live-tested this session (poking each ID into inventory slot 0 of an existing savestate,
+  then running the real use-item input macro - see [Item System](Item-System) for the full
+  results): `$08`/`$09` confirmed exactly as predicted (dungeon-level-scaled temporary
+  attack/defense buffs, distinct from `$06`'s separately-dispatched buff/effect - see the
+  new `$06` bullet below); `$0b` **overturned** - it's a Lucky-scaled *heal* (HP += Lucky, clamped to max HP),
+  not a permanent Lucky increase, commit site now found (`$c51b`=6 selects `$c120` in a
+  7-entry stat-animation table at bank 1 `$5de8`); `$13` **confirmed as "Transform a
+  monster" (Change)** - live-tested against an adjacent Crab, it rewrote the monster's
+  *class* byte in place (`6`→`3`, with every other per-class stat field changing to match
+  class 3's own line in the stat table) rather than dealing damage; `$20` confirmed to
+  self-upgrade into item `$21` instantly, no visible effect state. `$04`/`$05`/`$0c`/`$0e`
+  remain only statically/structurally matched (Oriru/Ganseki/Tobu/none), not independently
+  tied to an exact booklet name. See [Item System](Item-System).
+- **Still fully unidentified**: Gold (no slot - see `$10`/`$11` in
   [Dungeon Mechanics](Dungeon-Mechanics) for the likely actual candidates).
+- **Item `$06` may not actually be an attack buff**: found while tracing `$0b`'s commit
+  site - `$06`'s own effect code (bank 1 `$52e7`, reached via the separate `$50ac`
+  dispatcher, not `Call_001_5190_ItemUseEffectDispatch`) computes a permanent BCD-clamped
+  `$c123` (Lucky) `+1` and animates it through the same stat-tick mechanism `$0b`/`$12`
+  use - no attack-related byte (`$c12e`/`$c129`) is touched anywhere in it. That directly
+  contradicts the existing "Confirmed... Likely Kougeki (temporary attack increase)" entry.
+  A live test through the normal use-item menu did nothing (item wasn't consumed, no stat
+  changed) - `$06` is probably triggered automatically on pickup instead, like `$12`
+  ("doesn't occupy a slot"). Needs a savestate with `$06` about to be picked up (not
+  already in inventory) to confirm either reading live. See [Item System](Item-System).
 - **Raw tile `$22`**: statically deduced to be the Fairy Cage (item `$14`/Kagi's effect
   code scans for it) - needs a Fairy-quest savestate with a visible cage to confirm.
 - ~~**Sword/shield bonus actually applied in combat**~~ — confirmed live (gearboy-mcp
