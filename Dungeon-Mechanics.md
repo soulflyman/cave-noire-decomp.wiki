@@ -246,14 +246,14 @@ points away from the room, towards the top-left).
 | `$1d` | Floor crack ("!!" warning) - see the hole-jump section above | Confirmed |
 | `$1b` | **Bridge pillar/pier** - the support structure poking up out of the lava that a walkable bridge deck tile sits on top of; always directly below a deck tile, never itself walkable | Confirmed live (user-clarified the role; the movement test's instant-HP-wipe is consistent: stepping where the pillar is means missing the deck and falling in) |
 | `$11` | **Dungeon exit (Door)** - see "Dungeon exit" below | Confirmed (user-reported, independently corroborated) |
-| `$24` | **Secret-passage opening** - the tile revealed once a hidden wall has been bumped and the ~64-tick delay elapses (see "The secret-passage mechanic" below) | Confirmed (user-reported) |
-| `$25` | **Ruled out** as a secret-passage transition tile live (letting the countdown run to completion, the cell never changed and `$c20f` was `0` throughout - no passage was actually pending in that room). The raw→class table rules out the other three dispatched mechanics too: `$25` → class `$00`, not the stairs-type (`$07`/`$08`), item (`$0a`), or warp (`$0b`) class. Tracing the actual state-23 trigger (see "The secret-passage mechanic" below) additionally found its only known entry path is a **position match against the room-link table, independent of the tile underfoot** - implying (not re-verified against this specific savestate) that the earlier "?" bubble/state 23 entry here was a position coincidence, not caused by `$25` | Resolved - not a stairs/item/warp class; plausibly unrelated to `$25` itself, but still a hypothesis (see below for the trace and the unreconciled `$c20f=0` tension) |
+| `$24` | **Secret-passage carved cell, north/south corridor** (walled east and west) - the tile revealed once a hidden wall has been bumped and the carve finishes; user-reported, and now also code-traced to bank 1 `$402d`'s write table (see "The secret-passage mechanic" below) | Confirmed (user-reported; write table independently code-traced) |
+| `$25` | **Secret-passage carved cell, east/west corridor** (walled north and south) - the perpendicular-axis counterpart of `$24`, written by bank 1 `$4086`'s table (read directly from ROM; mgbdis misdecodes it as code) and confirmed geometrically against two independent savestates - see "The secret-passage mechanic" below for the full trace | Confirmed (static trace + cross-savestate geometric confirmation) |
 | `$1a` | Same dense wavy texture field as the confirmed Lava/pillar room (`$1b`/`$15`/`$16`/`$19`) - another tile in that same cluster | Plausible, same room family as the confirmed Lava, untested individually |
 | `$15`, `$16`, `$17` | **Bridge deck** - the walkable crossing surface of the lava bridge, which `$1b` (the pillar/pier) sits below | Confirmed live - stepped onto each individually, no HP loss |
 | `$19` | **Lava field** (same texture as `$1b`) - lethal; once stepped on, movement input stops registering and HP drains to `0` (not escapable) | Confirmed live (twice) - stood on it by accident both times, HP drained `10`→`0`, game over |
 | `$18`, `$1e` | A paired column/pillar decoration (`$18` cap, `$1e` body) seen forming two vertical architectural strips in an `autowalker.py`-found room | Confirmed live - solid, blocks movement with no HP loss, just can't step on it |
 | `$20` | **Warp tile** - see "Warp" below for the live confirmation (raw byte, not just the resolved tile-class `$0b`) | Confirmed live |
-| `$23` | Sits inside a small alcove, approached by walking across several `$09`-valued cells before bumping into a wall (`$c125=7`) one cell short of it | Secret-passage mechanism ruled out directly (`$c20f=0` for this room - nothing to discover) - see the collision caveat right below the table for why this block is actually more interesting than `$23` itself |
+| `$23` | Sits inside a small alcove, approached by walking across several `$09`-valued cells before bumping into a wall (`$c125=7`) one cell short of it | Bumping at that cell matched no carve cursor (`$c20f=0`) - see the collision caveat right below the table for why this block is actually more interesting than `$23` itself |
 
 **A naming-space note on `$08`:** don't confuse this raw terrain byte (plain east wall, per
 the table above) with the *resolved tile class* `$08` referenced in the tile-class
@@ -390,19 +390,22 @@ State 23's handler (`$3e89`, the `$c125` jump table's 24th entry, renamed
 - Depending on which bit is set, the dispatcher jumps to one of four per-direction handlers
   (renamed `Jump_000_3eae_SecretPassageDir0` .. `Jump_000_3f2d_SecretPassageDir3`, for bits
   0-3). Confirmed live: bit 2 → `Jump_000_3ed9_SecretPassageDir2`.
-- Each handler clears its bit in `$c20f` for this pass, looks up the linked neighbor room
-  through the same `$206b` room-link word table the warp mechanic uses, and sets the
-  mirrored bit in that neighbor room's own header - so the passage is now open from both
-  sides and never needs re-discovering. The matching helpers were renamed
-  `Call_000_3f56_FinalizeSecretPassageDir0` / `..Dir1` (`Call_000_3fa3`) / `..Dir2`
-  (`Call_000_3f7c`) / `..Dir3` (`Call_000_3fc9`). The actual long-term "already discovered"
-  state must live in the room header `$206b` points to, not in `$c20f` itself, since `$c20f`
-  gets overwritten fresh on the next bump anyway (see below).
+- Each handler's finalize helper (`Call_000_3f56_FinalizeSecretPassageDir0` / `..Dir1`
+  (`Call_000_3fa3`) / `..Dir2` (`Call_000_3f7c`) / `..Dir3` (`Call_000_3fc9`)) advances a
+  per-direction **carve cursor** by one cell every 16-tick delay cycle, writing new terrain
+  into the room grid at each step (see "The secret-passage mechanic" trace below for the
+  write table). Only once that cursor runs off the room's edge does the handler clear its bit
+  in `$c20f`, write a `($80,$80)` "done" sentinel into its own cursor slot, and switch to
+  carving the *opposite* direction in the linked neighbor room (via the same `$206b`
+  room-link word table the warp mechanic uses) until that side finishes too - so the passage
+  ends up open from both sides and never needs re-discovering. The long-term "already carved"
+  state lives in these cursor slots in the room header `$206b` points to, not in `$c20f`
+  itself, which only reflects the *current* bump's match (see below).
 - If no bit is set (nothing left to discover that way), it falls back to the normal
   state 0/1 idle handling.
 - The opening left behind once the wall is gone: user-reported as raw terrain `$24` (see
-  the terrain-ID table above) - not independently re-derived from this specific code path,
-  but consistent with the tile appearing only after a secret passage opens.
+  the terrain-ID table above) - now also independently code-traced to the carve mechanism's
+  north/south write table (bank 1 `$402d`, index 3), see below.
 
 Live value trace for the south test: `$c20f` `0b0100` → (after the ~64-tick delay) `0`,
 scratch room-index register `$c262` → `2` (the destination room), then `$c125` returns to
@@ -420,8 +423,9 @@ check (`Call_000_35ce`) - each one fully handles the move itself
 (attack-target select / chest select) and stops here if it applies. Only if *neither*
 applies does `Call_000_3610` run, which first resolves the staged cell's tile class, then
 calls `Call_000_364a` (bank 0 `$364a`). `Call_000_364a` loads the current room's 4-direction
-link-coordinate table (the same `$206b` ROM pointer table the warp/passage-open mechanic
-reads from) and, via `Call_000_3688`, compares the staged target position (`$c50b`/`$c50c` -
+carve cursor pairs, in the room header the `$206b` ROM pointer table points to (the same
+table the warp/passage-open mechanic reads from) and, via `Call_000_3688`, compares the
+staged target position (`$c50b`/`$c50c` -
 confirmed to be the staged move target: the `$c126=2` handler copies these same registers
 wholesale into the live `$c500`-`$c504` position at `$34a4`-`$34bf`) against each of the 4
 stored coordinate pairs, setting the matching bit in `$c20f` whenever one matches. If at
@@ -436,22 +440,48 @@ tile-class-based move routing for that step. Grepping banks 0-1 for other code t
 `$c126=$0d` or `$c125=$17` found none - this looks like the only entry path into state 23 in
 those two banks, not exhaustively checked against the remaining six.
 
-Since `Call_000_364a` returns immediately (`ret z`, before touching `$c126`) whenever *no*
-bit matched, reaching state 23 through this path requires `$c20f` to have been nonzero at
-that moment - which is in tension with the `$25` savestate's own recorded observation
-("`$c20f` was `0` throughout"). Two ways to reconcile, neither checked yet: the observation
-started after something already cleared it that same pass, or a different entry path exists
-that this grep missed. **This specific check is keyed on position, not on the raw terrain
-byte at that cell** either way - so the `$25`-tile case entering state 23 is still plausibly
-unrelated to `$25` itself, but, given the `$c20f=0` tension above, this is a hypothesis
-pointing at the right mechanism, not a confirmed explanation - re-loading that savestate and
-comparing its staged position directly against the room's `$206b`-pointed link data would
-settle it; not yet done. Separately still open: why a real match (if one occurred) didn't
-resolve into an actual room link - the per-direction finalize handlers have further internal
-branches not fully traced, and any "already discovered" persistence must live in the room
-header `$206b` points to, not in `$c20f` itself, which this path overwrites on every attempt,
-a residual mystery about that one room's link-table contents, no longer about tile `$25`
-itself.
+**The carve mechanism and `$25`:** found the original state-23/`$25` sighting's actual
+savestate (`scratch/states/autowalker/terrain_id_25_0005.state`: `$c125=0x17`/`$c126=0x0d`
+active, player at `(5,8)` in room `$01`, staged move east to `(5,9)`, `$c263=9`). `662141e`
+(wiki repo) had retracted a candidate identification for `$25` after watching this exact
+savestate's countdown run to completion with input withheld and seeing the cell stay `$25`
+with `$c20f=0` throughout - a real observation, but of **post-carve state**, not evidence
+against the connection: by the time of capture, the east-direction carve cursor (the
+`(row,col)` pair at room `$01` header `+$1a`, read live from RAM as `$c31a`/`$c31b`) had
+already run off the room edge and been overwritten with `($80,$80)` (the "done" sentinel the
+finalize handler writes on overrun - not a per-room constant), so `$c20f` reads `0` simply
+because that side's carve had already finished.
+The carve cursor pairs (`+$18`/`+$1a`/`+$1c`/`+$1e` from the room header `$206b` points to,
+the same ones `Call_000_364a` compares) advance one cell per 16-tick delay cycle via each
+finalize helper (`Call_000_3f56`/`Call_000_3fa3`/`Call_000_3f7c`/`Call_000_3fc9`). Each helper
+writes new terrain at the carved cell via a shared routine, one per axis: the east/west
+helpers (`Call_000_3fa3`/`Call_000_3fc9`) call bank 1 `$4031`, which checks whether the
+carved cell's **north** and **south** neighbors are both "wall-class" (raw byte not an item
+and `$2d8b`-table class has bit 7 set - the same bit `Call_000_3610` uses for the
+`$c126=7` wall-bump branch; verified directly: bit 7 is set for every raw value checked
+except `$09`) and indexes a table at bank 1 `$4086` (read directly from ROM, since mgbdis
+misdecodes it as code): `[$09, $28, $29, $25]` - index `3` (both neighbors solid) writes
+`$25`. The north/south helpers (`Call_000_3f56`/`Call_000_3f7c`, via `Call_000_3fee`) mirror
+this on the perpendicular axis - checking **west**/**east** neighbors instead - against a
+second table at bank 1 `$402d`: `[$09, $26, $27, $24]`, where index `3` writes `$24`, the
+already-user-reported secret-passage opening tile. So `$25` is a horizontal (east/west)
+corridor cell boxed in by solid walls above and below, and `$24` is its vertical counterpart
+boxed in by solid walls to the east and west. For the other two indices: in `$4031`'s check,
+bit 0 is the north neighbor and bit 1 the south, so `$28` means "north wall only" and `$29`
+"south wall only"; in `$3fee`'s check, bit 0 is the east neighbor and bit 1 the west, so `$26`
+means "east wall only" and `$27` "west wall only" - none of the four tested individually yet.
+Confirmed geometrically against two independent, unrelated savestates: in `0005`, room `$01`'s
+east cursor pair and the linked neighbor room `$02`'s west cursor pair are both `($80,$80)`
+(both sides finished), and room `$02` has a `$25` cell at `(5,0)` - the mirror of room `$01`'s
+`(5,9)`, both with solid (`$06`/`$08`/`$04`-class) neighbors above and below, matching the
+index-3 rule exactly. `c125_state_10_0001.state` (room `$02`↔room `$01`, cell `(4,9)`/
+`(4,0)`-`(4,2)`) fits independently too: both sides' matching cursor pairs read `($80,$80)`
+(room `$02`'s east pair at `$c33a`/`$c33b`, room `$01`'s west pair at `$c31e`/`$c31f`), and
+walking through that already-finished passage just runs the ordinary room-change path, `$25`
+unchanged. `(5,10)` in `0005` (one cell further east than the bumped wall) isn't a second carved cell:
+room `$02`'s base pointer (`word[$2047+2*2]=$c80a`) is exactly `$0a` past room `$01`'s
+(`word[$2047+2]=$c800`), so room `$01` col `10` and room `$02` col `0` are the literal same
+WRAM byte - `(5,10)` is just `(5,0)` read through the other room's address.
 
 Not tracked down: the exact render routine for the three-tile-wide "?" warning bubble itself.
 

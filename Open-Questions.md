@@ -76,28 +76,22 @@ fastest way to contribute.
   shrine/altar room, not investigated further. See `scratch/states/autowalker/
   terrain_id_12_0002.state` (same room also has `terrain_id_13_0003.state`/
   `terrain_id_14_0004.state`).
-- ~~Candidate secret-passage transition tile `$25`~~ — ruled out live (the cell never
-  changed and `$c20f` stayed `0` throughout that countdown), then resolved statically on two
-  fronts: (1) the raw-tile→class lookup table (bank 0 `$2d8b`, read directly from the built
-  ROM) maps `$25` to class `$00`, not the stairs-type/item/warp classes the movement
-  dispatcher special-cases; (2) tracing the only known state-23 entry path found it's a
-  **position match against the room's link-coordinate table**, checked before
-  `Call_000_3610`'s own tile-class-based move routing and independent of the raw byte at
-  that cell - see
-  [Dungeon Mechanics](Dungeon-Mechanics) "The secret-passage mechanic" for the full
-  `Call_000_3610`/`Call_000_364a` trace. This implies the original "?" bubble/state 23 entry
-  on this cell was a position coincidence, not caused by `$25` - plausible given the trace,
-  but not independently re-verified against this specific savestate.
-- **Residual from the above: the state-23/`$25` savestate's recorded `$c20f=0` is still
-  unreconciled** with the one entry path found (which requires `$c20f` nonzero at the moment
-  `$c126=$0d` gets set). Either the recording happened after something re-zeroed it that same
-  pass, or a second, still-unlocated entry path exists. Settling it needs the actual
-  savestate (`scratch/states/autowalker/c125_state_10_0001.state`), read live from emulator
-  memory, not the ROM: read `$c508` (the *staged* room, which `Call_000_364a` actually
-  indexes with - not `$c500`, the current room, since a cross-room move can differ) and
-  `$c50b`/`$c50c` (the staged position); take `ptr = word[$206b + 2*$c508]` and compare
-  `$c50b`/`$c50c` against the four `(row, col)` pairs at `ptr+$18` in RAM (the Dir handlers
-  write that header, so it's RAM, not ROM).
+- ~~Candidate secret-passage transition tile `$25`~~ — **identified**: a carved
+  secret-passage corridor cell on the east/west axis (walled north and south), written by a
+  table at bank 1 `$4086` as part of the carve mechanism; `$24` is its north/south-axis
+  counterpart (bank 1 `$402d`). `662141e` (wiki repo) had retracted a candidate
+  identification for `$25` after watching one savestate's countdown finish with the cell
+  unchanged and `$c20f=0` - a real observation, but of post-carve state, once that side's
+  carve cursor had already run off the room edge, not evidence against the connection. See
+  [Dungeon Mechanics](Dungeon-Mechanics) "The secret-passage mechanic" for the full trace
+  (the write tables, the bit-7-of-class neighbor check, and the cross-savestate geometric
+  confirmation against `terrain_id_25_0005.state` and `c125_state_10_0001.state`).
+  `sprite_index.yaml`'s `0x25` entry updated accordingly.
+- **Side note from the above: `$c125=0x0a` is an undocumented dispatcher state**, seen on
+  load of `c125_state_10_0001.state` - it ignored directional input entirely and cleared to
+  idle (`$c125=1`) on a single B press, same as the documented wall-bump/popup states' dismiss
+  behavior. Not added to `known_ids.py`'s `C125_STATES` since its actual meaning wasn't
+  traced, just its input-handling behavior in this one instance.
 - **Tile class `$07`'s mechanic (sets `$c126` state `3`)**: found to be what raw tile `$10`
   ("stairs down", already confirmed live as a visual stairs tile) actually triggers - the
   dispatcher's own `$08` row (which really is confirmed as the floor-depth/quest-type
