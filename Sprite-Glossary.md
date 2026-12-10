@@ -58,7 +58,7 @@ Item/chest floor icons are background tiles too (the `$d500` overlay system swap
 | Image | Type ID | BG tiles | Identified as | Confidence | Source |
 |---|---|---|---|---|---|
 | ![](assets/sprites/items/00.png) | `$00` | 1 unique ($5f,$5f,$5f,$5f, $8800) | Unknown | Unidentified | `scratch/states/autowalker/item_type_00_0012.state` (3,6) |
-| ![](assets/sprites/items/01.png) | `$01` | 4 unique ($68,$6a,$69,$6b, $8800) | Heal (Kaifuku) | Confirmed | `scratch/states/autowalker/c125_state_21_0002.state` (5,3) |
+| ![](assets/sprites/items/01.png) | `$01` | 4 unique ($68,$6a,$69,$6b, $8800) | Heal (Kaifuku) - heals HP by Lucky, BCD-clamped to MaxHP (shared tail jr_001_51ec, selector 0 of the $5de8/$5df6 commit-state tables); not a flat heal amount | Confirmed - Lucky-scaled amount newly traced this session, shares its mechanism exactly with $0b (see that entry) | `scratch/states/autowalker/c125_state_21_0002.state` (5,3) |
 | ![](assets/sprites/items/02.png) | `$02` | 4 unique ($68,$6a,$69,$6b, $8800) | Cure Poison (Dokukeshi) | Confirmed | `scratch/states/autowalker/c125_state_21_0002.state` (4,4) |
 | ![](assets/sprites/items/03.png) | `$03` | 4 unique ($64,$66,$65,$67, $8800) | Fire (Faiyaa) - own targeting cursor, 12 dmg confirmed live | Confirmed live | `scratch/states/autowalker/terrain_id_1c_0023.state` (6,4) |
 | ![](assets/sprites/items/05.png) | `$05` | 4 unique ($64,$66,$65,$67, $8800) | Clears a hole/lava overlay and paints a replacement tile from a lookup table - ground icon is a generic unidentified scroll | Candidate: Ganseki (strong) - mechanism matches the booklet's "creates a tile" exactly; icon doesn't reveal the real item (user-reported) | `scratch/states/save_006.state` (3,5) |

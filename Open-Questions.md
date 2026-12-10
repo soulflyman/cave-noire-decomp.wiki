@@ -277,7 +277,15 @@ fastest way to contribute.
   wording ("Increases Attack/Defense skill for a number of turns as determined by the
   level"); `$0b` **overturned** - it's a Lucky-scaled *heal* (HP += Lucky, clamped to max HP),
   not a permanent Lucky increase, commit site now found (`$c51b`=6 selects `$c120` in a
-  7-entry stat-animation table at bank 1 `$5de8`); `$13` **confirmed live and by name as
+  7-entry stat-animation table at bank 1 `$5de8`); **and corrected further this session:
+  `$0b` turns out to be the exact same effect as `$01`/Kaifuku**, not just the same kind of
+  effect - Kaifuku's own dispatch entry runs the identical shared heal-by-Lucky code, and
+  selectors 0 (Kaifuku) and 6 (`$0b`) resolve to the same stat and the same completion
+  sound in the commit-state tables. The only traced difference is `$0b`'s on-screen icon
+  flickering on a different frame-counter bit during the animation (`Call_000_1066`,
+  bank 0 `$1066`) - cosmetic, not mechanical. So Kaifuku itself is Lucky-scaled (new fact),
+  and `$0b` is most likely a duplicate/leftover item ID rather than a distinct item - see
+  [Item System](Item-System); `$13` **confirmed live and by name as
   "Change"** - the real booklet's own text is "Transforms a monster in the room" (no
   "weaker" qualifier - that's a separate StrategyWiki paraphrase, not fully borne out by
   the evidence, see [Item System](Item-System)). Confirming it uncovered a loose end:
