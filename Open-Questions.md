@@ -215,8 +215,11 @@ fastest way to contribute.
   match) before funneling into the generic adjacent-monster-hit check (`$c540`=5, bank 1
   `$43af`). Confirmed live: aiming it at an adjacent monster and confirming dealt lethal
   damage in one hit (HP 5→0, slot zeroed) - a cursor-aimed attack effect, not a transform.
-  `$0c`'s teleport-destination check reads the same `$2059` grid, not terrain class. See
-  [Item System](Item-System).
+  `$0c`'s teleport-destination check reads the same `$2059` grid, not terrain class. Name
+  confirmed as **Faigaa**, Fire's 2×2-area sibling ("deals damage to each square in 2×2
+  square" vs. Fire's "one square") - per StrategyWiki's gameplay page; the real
+  instruction booklet's own item list only separately describes Fire's single-square
+  version. See [Item System](Item-System).
 - ~~**The "real" two-phase treasure chest**~~ — resolved: it's the same `$d500`
   tile-overlay mechanism after all, the bit 7 meaning was just initially read backwards.
   Bit 7 set = still-closed chest (select with direction + A opens it, revealing the item
@@ -270,17 +273,35 @@ fastest way to contribute.
   live-tested this session (poking each ID into inventory slot 0 of an existing savestate,
   then running the real use-item input macro - see [Item System](Item-System) for the full
   results): `$08`/`$09` confirmed exactly as predicted (dungeon-level-scaled temporary
-  attack/defense buffs; `$0b` **overturned** - it's a Lucky-scaled *heal* (HP += Lucky, clamped to max HP),
+  attack/defense buffs, independently corroborated by the real instruction booklet's own
+  wording ("Increases Attack/Defense skill for a number of turns as determined by the
+  level"); `$0b` **overturned** - it's a Lucky-scaled *heal* (HP += Lucky, clamped to max HP),
   not a permanent Lucky increase, commit site now found (`$c51b`=6 selects `$c120` in a
-  7-entry stat-animation table at bank 1 `$5de8`); `$13` **confirmed as "Transform a
-  monster" (Change)** - live-tested against an adjacent Crab, it cleared the monster's
-  slot entirely and respawned it as a different class (class `6`→`3`, Crab→Tarantula by
-  the already-confirmed class table, with every per-class stat field updated to match -
-  not an in-place byte edit as first thought, and not independently seen rendered on
-  screen, just confirmed at the memory level); `$20` confirmed to self-upgrade into item
-  `$21` instantly, no animated effect state observed. `$04`/`$05`/`$0c`/`$0e` remain only
-  statically/structurally matched (Oriru/Ganseki/Tobu/none), not independently tied to an
-  exact booklet name. See [Item System](Item-System).
+  7-entry stat-animation table at bank 1 `$5de8`); `$13` **confirmed live and by name as
+  "Change"** - the real booklet's own text is "Transforms a monster in the room" (no
+  "weaker" qualifier - that's a separate StrategyWiki paraphrase, not fully borne out by
+  the evidence, see [Item System](Item-System)). Confirming it uncovered a loose end:
+  the monster array actually spans the whole floor at once, and `$13`'s "room" scoping
+  comes from matching each monster's offset `$01` (previously thought to be a species
+  "type", now confirmed to really be a room-of-origin tag, directly proven by `$13`'s own
+  removal code indexing a per-room header table with it - see
+  [Monster System](Monster-System)) against `$c420` (just the current room number) rather
+  than any explicit room-bounds check - confirmed with a live multi-monster, multi-room
+  test (`save_004.state`, 5 monsters across 3 rooms: only the 2 belonging to the current
+  room changed). The replacement class is a floor-depth-indexed RNG pick (`Call_000_10c3`
+  rolling between two candidates staged from a per-floor table at bank 1 `$794d`), not
+  anything to do with `Call_000_2eb6` as first thought (that's an unrelated
+  footprint/occupancy-grid cleanup step, not a respawn chooser). Live-tested: Crab
+  (class `6`) → Tarantula (class `3`), and separately Minotaur (class `19`) → Tarantula in
+  the multi-room test - not an in-place byte edit, the slot is cleared and respawned.
+  Whether Tarantula actually counts as "weaker" than Crab/Minotaur by the game's own
+  metric isn't confirmed - its HP is higher than Crab's, though it also inflicts Poison -
+  which is part of why the real booklet's plainer wording (no "weaker" claim) fits better;
+  `$20` confirmed to self-upgrade into item `$21` instantly, no animated effect state
+  observed. `$0e` is now also resolved and named - see the dedicated bullet above
+  (Faigaa). `$04`/`$05`/`$0c` remain only statically/structurally matched
+  (Oriru/Ganseki/Tobu), not independently tied to an exact booklet name. See
+  [Item System](Item-System).
 - ~~**Item `$06` may not actually be an attack buff**~~ — resolved and live-confirmed this
   session: `$06` is a permanent **+1 Lucky**, applied automatically on pickup (bank 1
   `$52e7`, dispatched via `$50ac`, not `Call_001_5190_ItemUseEffectDispatch`), not an

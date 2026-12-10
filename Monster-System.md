@@ -11,7 +11,7 @@ the slot-reset loop (`ld hl,$c5c0; ld b,$24; ld de,$0010`).
 | Offset | Meaning | Confidence |
 |---|---|---|
 | `$00` | **The "class" index** — doubles as "occupied" (`0` = empty slot) and as the direct index into the per-class stat table (see "The stat table, found" below). Not a species/type ID by itself; several different monster *types* can plausibly share one class entry if their base stats match. | **Confirmed** — see below |
-| `$01` | Monster type ID | Confirmed (compared directly against `$c420`, the type currently being processed by the per-turn dispatch loop) |
+| `$01` | Monster "type" ID - **confirmed to actually be a room-of-origin tag, not a species ID** (the monster's room index on the current floor). `$c420`, which item `$13`/Change's effect compares every slot's `$01` against, is simply the current room number `$c500` copied verbatim, in every one of 23 savestates checked - see "Type is not a reliable species indicator" below | Confirmed |
 | `$02` | Row (Y) position | Confirmed via OAM sprite position cross-check |
 | `$03` | Column (X) position | Confirmed via OAM sprite position cross-check |
 | `$04` | Blink/animation toggle — XOR'd with offset `$05` every 16 ticks, starts at whatever the class table says (usually `0`, but not always). **Not** a position or combat field (don't confuse with `$0f`, which has a similar 0/2-oscillation look but is the real direction/RNG field) | Confirmed |
@@ -232,11 +232,46 @@ different type bytes, **type cannot be a straightforward species ID** the way th
 Crab test suggested - it's more likely just a per-encounter/per-room tag from the quest's own
 placement data (consistent with "Type -> class resolution" above, which already found type
 and class are two independent fields from the same encounter descriptor, not one derived
-from the other). **Class is the far more reliable species axis.** This also resolves the
+from the other). **Class is the far more reliable species axis.**
+
+**"Per-room tag" confirmed directly, both statically and live, while investigating item
+`$13`/Change** (see [Item System](Item-System)):
+
+- **Static proof.** Item `$13`'s own removal step (`Call_001_4b08`, bank 1 `$4b08`) reads
+  the target slot's offset `$01` straight into `a`, uses it as an index into the room
+  header table at bank 0 `$206b` (`Call_000_041a`, the same per-room-header table the warp
+  mechanic reads), and subtracts a per-class size constant (table `$7915`) from *that
+  room's own* header byte at offset `$11` - i.e. the code itself treats offset `$01` as a
+  room index, not a species tag, full stop.
+- **Cross-check.** `$c420` (what `$13` compares every slot's `$01` against) is simply the
+  current room number `$c500` copied verbatim, confirmed in every one of ~15 in-dungeon
+  savestates checked (rooms 1-3; the other 8 captures were outside a dungeon, room `0`, no
+  monsters) - copied there by ordinary room-transition code (two more write sites found
+  doing exactly that, `ld a,[$c500]; ld [$c420],a`, in unrelated bank-0 render/transition
+  routines). No per-turn AI dispatch loop writer of `$c420` was ever found; this page's
+  earlier description of it as "the type currently being processed by the per-turn
+  dispatch loop" is now considered wrong.
+- **Live confirmation.** `save_004.state` (room `3`, five monsters: types `1,2,2,3,3`) was
+  used to test `$13` directly: only the two slots whose `$01` was `3` (matching `$c420`)
+  were touched - one of them (already class `3`/Tarantula) came out looking unchanged, the
+  other (class `19`/Minotaur) was cleared and respawned as class `3`. The three slots with
+  types `1`/`2`/`2` - i.e. monsters belonging to other rooms, sitting in the same
+  floor-wide array - were completely untouched. Direct proof the `$c5c0` array holds
+  monsters from **the whole floor** simultaneously, each tagged with its **room of origin**
+  at offset `$01`, and that `$13`/Change's "monsters in room" scoping is a side effect of
+  comparing that room tag against the current room, not an explicit room-bounded loop. This also resolves the
 earlier "unresolved conflict - a second, distinct `$01`-type creature" (an HP-8 variant under
 type `$01`, differing from Crab's HP-5): it was never a stronger Crab variant, just a
 different class entirely reusing the same type byte, exactly as seen here for Barokusu and
 Minotaur.
+
+**A note on this page's own earlier headers** ("Monster type `$01` = Crab", "Monster type
+`$03` = Tarantula", etc., above): now that offset `$01` is confirmed to be a room-of-origin
+tag rather than a species ID, those headers should be read as "a monster seen while *in
+room* `$01`/`$03`/etc. was identified as this species" - the species identification itself
+always came independently from the class byte and live stat/HP/movement matching, never
+from the type value, so none of those findings are invalidated by this correction; only the
+"type" label in their titles was never what it looked like.
 
 - **Non-monster entries in the same array - update, partially retracted:** several slots had
   wildly different offset `$00` (class) values (`19`, `22`) with no matching OAM sprite seen
