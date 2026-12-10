@@ -209,10 +209,13 @@ fastest way to contribute.
 - ~~**What is item `$0e`**~~ — resolved and corrected live: not a static "scan all 4
   neighbors" effect after all - it opens its own free-moving aim cursor (`$c125=$0b`,
   starting at the player's own position, moved with the shared direction-offset table),
-  and A checks a 2x2 area around the *cursor's current position* for terrain class `>1`
-  before funneling into the generic adjacent-monster-hit check (`$c540`=5, bank 1 `$43af`).
-  Confirmed live: aiming it at an adjacent monster and confirming dealt lethal damage in
-  one hit (HP 5→0, slot zeroed) - a cursor-aimed attack effect, not a transform. See
+  and A checks a 2x2 area around the *cursor's current position* against a per-room
+  monster-occupancy grid (bank 0 `$2059`, a separate table from the terrain grid at
+  `$2047` - confirmed by comparing the two tables' room-base addresses, which never
+  match) before funneling into the generic adjacent-monster-hit check (`$c540`=5, bank 1
+  `$43af`). Confirmed live: aiming it at an adjacent monster and confirming dealt lethal
+  damage in one hit (HP 5→0, slot zeroed) - a cursor-aimed attack effect, not a transform.
+  `$0c`'s teleport-destination check reads the same `$2059` grid, not terrain class. See
   [Item System](Item-System).
 - ~~**The "real" two-phase treasure chest**~~ — resolved: it's the same `$d500`
   tile-overlay mechanism after all, the bit 7 meaning was just initially read backwards.
@@ -267,28 +270,30 @@ fastest way to contribute.
   live-tested this session (poking each ID into inventory slot 0 of an existing savestate,
   then running the real use-item input macro - see [Item System](Item-System) for the full
   results): `$08`/`$09` confirmed exactly as predicted (dungeon-level-scaled temporary
-  attack/defense buffs, distinct from `$06`'s separately-dispatched buff/effect - see the
-  new `$06` bullet below); `$0b` **overturned** - it's a Lucky-scaled *heal* (HP += Lucky, clamped to max HP),
+  attack/defense buffs; `$0b` **overturned** - it's a Lucky-scaled *heal* (HP += Lucky, clamped to max HP),
   not a permanent Lucky increase, commit site now found (`$c51b`=6 selects `$c120` in a
   7-entry stat-animation table at bank 1 `$5de8`); `$13` **confirmed as "Transform a
-  monster" (Change)** - live-tested against an adjacent Crab, it rewrote the monster's
-  *class* byte in place (`6`→`3`, with every other per-class stat field changing to match
-  class 3's own line in the stat table) rather than dealing damage; `$20` confirmed to
-  self-upgrade into item `$21` instantly, no visible effect state. `$04`/`$05`/`$0c`/`$0e`
-  remain only statically/structurally matched (Oriru/Ganseki/Tobu/none), not independently
-  tied to an exact booklet name. See [Item System](Item-System).
+  monster" (Change)** - live-tested against an adjacent Crab, it cleared the monster's
+  slot entirely and respawned it as a different class (class `6`→`3`, Crab→Tarantula by
+  the already-confirmed class table, with every per-class stat field updated to match -
+  not an in-place byte edit as first thought, and not independently seen rendered on
+  screen, just confirmed at the memory level); `$20` confirmed to self-upgrade into item
+  `$21` instantly, no animated effect state observed. `$04`/`$05`/`$0c`/`$0e` remain only
+  statically/structurally matched (Oriru/Ganseki/Tobu/none), not independently tied to an
+  exact booklet name. See [Item System](Item-System).
+- ~~**Item `$06` may not actually be an attack buff**~~ — resolved and live-confirmed this
+  session: `$06` is a permanent **+1 Lucky**, applied automatically on pickup (bank 1
+  `$52e7`, dispatched via `$50ac`, not `Call_001_5190_ItemUseEffectDispatch`), not an
+  attack buff. The earlier inventory-poke-and-use-via-menu test found nothing because
+  `$06` never goes through that menu at all - it's caught by the pickup-popup-dismiss
+  dispatcher instead. Confirmed via a real floor pickup (item placed on an exposed floor
+  tile in `save_006.state`, walked onto, collected, popup dismissed with A): `$c123`
+  climbed from `4` to `5` and held, through the same `$c125=14` animated-commit state
+  `$0b`/`$12` use. This makes `$08` the better fit for "Kougeki" (temporary attack
+  increase), and moves the old "Lucky (+1 Lucky)" candidate name from `$0b` to `$06`. See
+  [Item System](Item-System).
 - **Still fully unidentified**: Gold (no slot - see `$10`/`$11` in
   [Dungeon Mechanics](Dungeon-Mechanics) for the likely actual candidates).
-- **Item `$06` may not actually be an attack buff**: found while tracing `$0b`'s commit
-  site - `$06`'s own effect code (bank 1 `$52e7`, reached via the separate `$50ac`
-  dispatcher, not `Call_001_5190_ItemUseEffectDispatch`) computes a permanent BCD-clamped
-  `$c123` (Lucky) `+1` and animates it through the same stat-tick mechanism `$0b`/`$12`
-  use - no attack-related byte (`$c12e`/`$c129`) is touched anywhere in it. That directly
-  contradicts the existing "Confirmed... Likely Kougeki (temporary attack increase)" entry.
-  A live test through the normal use-item menu did nothing (item wasn't consumed, no stat
-  changed) - `$06` is probably triggered automatically on pickup instead, like `$12`
-  ("doesn't occupy a slot"). Needs a savestate with `$06` about to be picked up (not
-  already in inventory) to confirm either reading live. See [Item System](Item-System).
 - **Raw tile `$22`**: statically deduced to be the Fairy Cage (item `$14`/Kagi's effect
   code scans for it) - needs a Fairy-quest savestate with a visible cage to confirm.
 - ~~**Sword/shield bonus actually applied in combat**~~ — confirmed live (gearboy-mcp
