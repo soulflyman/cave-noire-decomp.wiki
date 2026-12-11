@@ -47,7 +47,7 @@ trampoline", see below):
   `Call_001_5c00_CalculateDamage` runs the shared damage formula.
 
 Verified dynamically: a hook on `$5a59` fired exactly on the A press with `$c523=1`,
-`$c524=2` (monster slot 0), immediately followed by `Call_001_5c47`/`Call_001_5c75_StageAttackerAttackStat`, with
+`$c524=2` (monster slot 0), immediately followed by `Call_001_5c47_StageDefenderDefenseStat`/`Call_001_5c75_StageAttackerAttackStat`, with
 the monster's HP struct field (offset `$06`) dropping by the expected damage in the same
 step. Still open: how the game transitions *into* `$c125=6` in the first place (presumably
 automatic on detecting an adjacent monster/item after a movement step — not yet traced).
@@ -69,7 +69,7 @@ menus are a free, consequence-free pause if something is standing next to you.
 
 - **Monster → player** damage is a deterministic per-monster-type table lookup
   (`Call_001_518a`-style lookups), not a random roll.
-- **Player → monster** damage (`Call_001_5c47`/`Call_001_5c75_StageAttackerAttackStat`, bank 1) is the same kind of
+- **Player → monster** damage (`Call_001_5c47_StageDefenderDefenseStat`/`Call_001_5c75_StageAttackerAttackStat`, bank 1) is the same kind of
   deterministic table/arithmetic lookup, confirmed by watching the monster's HP field drop
   by a varying-but-formulaic amount on every single attempt across two independent live
   fights (never a "nothing happened, it dodged" turn).

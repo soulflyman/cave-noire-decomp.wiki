@@ -72,7 +72,7 @@ cross-check beyond level 1.
 **Found and fully traced** (gearboy-mcp session, live write-breakpoints on all four target
 addresses, hit on every quest-select screen change - not just once at confirm): the write
 happens at bank 0 `$1044`-`$1045` (`LD A,(HL)` / `LD (DE),A`), a single-byte copy reached
-from `Call_000_05de` → (bank 0 `$0834`) `CALL $1034`. Both operands of that copy come from
+from `Call_000_05de_GameStateUpdate` → (bank 0 `$0834`) `CALL $1034`. Both operands of that copy come from
 one indirect lookup, not a literal address, which is exactly why the earlier static search
 (every literal operand in every bank, see below) never found it. The write re-fires live
 every time the player changes the quest type or level on the select screen (keeping the

@@ -38,7 +38,7 @@ Traced to `Call_001_5f2c_RollStartingInventory` (bank 1, `$5f2c`), which fills
 `Call_001_75a8_RollWeightedItemType` draws from a **32-entry weighted item pool at
 `$c190`-`$c1af`**, one byte per item type ID = that type's remaining weight/count for the
 current floor. The pick (`Call_001_741f_PickFromWeightTable`) sums the whole table, rolls
-one byte from the game's RNG (`Call_000_0456`), and walks the table subtracting each
+one byte from the game's RNG (`Call_000_0456_CalculateRecordAddress`), and walks the table subtracting each
 entry's weight until it goes negative - the stopping index *is* the item type ID, classic
 weighted-random-by-cumulative-weight. The chosen entry's weight is then decremented, so a
 floor doesn't hand out unlimited duplicates of the same item; if the table sums to zero

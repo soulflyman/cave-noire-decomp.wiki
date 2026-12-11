@@ -9,7 +9,7 @@ direction fires `$357d`/`Call_000_3610_ResolveDirectionalMove` only, while press
 `$c126` ends up `4` - "anything else" - on plain floor; the `$33d9` table's own entry 4
 (`$34d4`: `ld a,$02; ld [$c125],a`) then turns that into `$c125=2`, the already-documented
 item-use popup - i.e. "A with nothing special underfoot opens the item menu"). Both paths are
-reached from the same per-frame input table (bank 0 `$33f9`, read via `Call_000_33f5` -
+reached from the same per-frame input table (bank 0 `$33f9`, read via `Call_000_33f5_HandleStartSelectInput` -
 entries 1-4 point to `$357d` for Right/Left/Up/Down, entry 5 to `$3696` for A, entry 6 to
 `$372e` for B; `$c512` itself has only one literal-address writer found in any of the 8 banks,
 `Call_000_3392_GetLowestNewPressedBitIndex`, setting it to `1 + index of the lowest newly-pressed bit in $c00f & $3f`), but
@@ -74,7 +74,7 @@ an untested tile, just not a walkability oracle on its own.
 Live-confirmed to be `$357d` → `Call_000_3610_ResolveDirectionalMove`, not `$3696` (see above). `$357d` (input table
 entry 1-4) reads a per-direction `(dx,dy)` pair from a table at `$368e` (indexed by
 `$c512 - 1`), applies it to the current position (`$c501`/`$c502`) to stage the ahead position
-(`$c509`/`$c50a`), then calls `Call_000_2ddc` - now traced (while tracing item `$0c`'s
+(`$c509`/`$c50a`), then calls `Call_000_2ddc_DecodeHLAndLoadTableByte` - now traced (while tracing item `$0c`'s
 teleport effect below): it's the inverse of `Call_000_2db5_RoomLocalToFloorGlobalPos` (see "The room header's `+$0e`
 byte" below), converting the floor-global `$c509`/`$c50a` back into an in-room `$c50b`/`$c50c`
 pair plus a new room index `$c508` (via a lookup table at `$c4c0`, indexed by the floor-grid
@@ -82,7 +82,7 @@ row/col the global position decodes to - not traced further), `Call_000_35ab_Mon
 check) and `Call_000_35ce_ClosedChestAheadCheck` (closed-chest-ahead check) - each
 able to `ret nc` and skip the rest - before falling into `Call_000_3610_ResolveDirectionalMove`. `Call_000_3610_ResolveDirectionalMove`
 reads the staged ahead position (`$c50b`/`$c50c`) and room (`$c508`), calls `Call_000_2ef1_ReadRoomTileAndOverlay` to
-resolve its class into `$c241`, then `Call_000_364a` (the secret-passage carve-cursor
+resolve its class into `$c241`, then `Call_000_364a_BuildDirectionalBitmask` (the secret-passage carve-cursor
 comparison - see "The secret-passage mechanic" below; a match here `ret`s early, skipping the
 rest of `Call_000_3610_ResolveDirectionalMove`), and finally tests bit 7 of `$c241` (wall class): wall → `$c126=7`;
 otherwise calls `$00d9` with `$40` when the *unmasked* class is exactly `$01` (not
@@ -198,7 +198,7 @@ the player's actual in-room position reproduces their real global position (`$c5
 59/13) exactly. This is the *same* function `Jump_001_40de_FinalizeWarp` (above) calls to
 stage a warp's destination coordinates - so warp and item `$0c`'s teleport share this
 room-to-floor-global conversion, not a per-room "destination slot" as earlier read. Its
-inverse, `Call_000_2ddc` (floor-global → room index + in-room coordinate, via a `$c4c0`
+inverse, `Call_000_2ddc_DecodeHLAndLoadTableByte` (floor-global → room index + in-room coordinate, via a `$c4c0`
 lookup table), is what every ordinary movement step uses too - see "The real per-move
 resolver" above.
 
@@ -216,14 +216,14 @@ Three structurally similar routines were found that match this description close
 |---|---|---|---|
 | `Call_000_2f3f` → `Jump_000_3323` | Random check (`Call_000_3e08_RoomBoundsCheck`) + tile ID match (`$1d`/`$23`) | `$5a` | "!!" floor crack warning |
 | `Call_000_2f48` → `Jump_000_3327` | Random check + tile ID match (`$09`), scanned across all 4 directions | `$42` | Hypothesized as the "?" secret wall warning - **not confirmed; the real reveal mechanism is a completely different routine, see below** |
-| `Call_000_3772` → `Jump_000_332b` | Deterministic tile check (`== $0f`), no randomness | `$56` | Hypothesized as a hole-jump icon - **not confirmed, likely wrong** (see below) |
+| `Call_000_3772_CheckRoomTileFor0F` → `Jump_000_332b_WriteTwoSpriteEntries` | Deterministic tile check (`== $0f`), no randomness | `$56` | Hypothesized as a hole-jump icon - **not confirmed, likely wrong** (see below) |
 
 All three converge on shared drawing code (`jr_000_332d`) that writes a small 2-tile sprite
 to the OAM shadow buffer above the player.
 
 **The hole/crack-jump mechanic, confirmed live** (a savestate standing right next to a
 crack tile, described from play as "a hole you can jump across by double-tapping the
-direction you're facing"): the `Call_000_3772`/`$0f` hypothesis turned out to be a dead end
+direction you're facing"): the `Call_000_3772_CheckRoomTileFor0F`/`$0f` hypothesis turned out to be a dead end
 - an exhaustive scan of the entire reachable room (decoded properly, see the room-layout
 address formula below) found zero cells with raw value `$0f`. The tile the player was
 standing next to instead had raw value `$1d` (29) - the **same raw tile ID that
@@ -253,11 +253,11 @@ addr     = RoomBase + 2*swap_nibble(row) + col
 
 where `row`/`col` are `$c503`/`$c504`. Verified against a live sample: for `$c500=2`
 (`RoomBase=$c80a`), player at (row 4, col 1) resolved to exactly `$c88b`, matching the
-address independently observed via a `Call_000_3772` register hook. This lets the entire
+address independently observed via a `Call_000_3772_CheckRoomTileFor0F` register hook. This lets the entire
 current room be reconstructed as a clean grid directly from a savestate.
 
 Two more structurally identical "scan all 4 directions for a matching tile ID" routines
-exist in the item-effect code (`Call_000_2f48` used from `$53a2`, `Call_000_2f4c` used from
+exist in the item-effect code (`Call_000_2f48` used from `$53a2`, `Call_000_2f4c_CheckRoomTileMatches22Or7F` used from
 `$572c`) — plausibly the "Ganseki" (fill hole/rock barrier) and "Oriru" (place stairs on
 adjacent tile) item effects, which both need to find a qualifying adjacent tile. Not
 individually confirmed from code, but the official English instruction booklet
@@ -482,7 +482,7 @@ walking into it.
 
 **How `$c20f`'s bits actually get set (found, partially):** not room-init data as originally
 guessed - traced one concrete path that recomputes it. On directional input (`$c512` = `$1`-
-`$4`, one of the four move-attempt entries in `Call_000_33f5`'s own small table at `$33f9` -
+`$4`, one of the four move-attempt entries in `Call_000_33f5_HandleStartSelectInput`'s own small table at `$33f9` -
 entry `$0` → `$3577`, clears `$c126` for idle, and entry `$5` → the `$3696` current-tile
 dispatcher above, now fully traced in "The tile-class dispatcher"/"The real per-move
 resolver") the engine stages a candidate
@@ -490,9 +490,9 @@ move, then tries, in order: a monster-ahead check (`Call_000_35ab_MonsterAheadCh
 check (`Call_000_35ce_ClosedChestAheadCheck`) - each one fully handles the move itself
 (attack-target select / chest select) and stops here if it applies. Only if *neither*
 applies does `Call_000_3610_ResolveDirectionalMove` run, which first resolves the staged cell's tile class, then
-calls `Call_000_364a` (bank 0 `$364a`). `Call_000_364a` loads the current room's 4-direction
+calls `Call_000_364a_BuildDirectionalBitmask` (bank 0 `$364a`). `Call_000_364a_BuildDirectionalBitmask` loads the current room's 4-direction
 carve cursor pairs, in the room header the `$206b` ROM pointer table points to (the same
-table the warp/passage-open mechanic reads from) and, via `Call_000_3688`, compares the
+table the warp/passage-open mechanic reads from) and, via `Call_000_3688_CompareNextWordToDE`, compares the
 staged target position (`$c50b`/`$c50c` -
 confirmed to be the staged move target: the `$c126=2` handler copies these same registers
 wholesale into the live `$c500`-`$c504` position at `$34a4`-`$34bf`) against each of the 4
@@ -520,7 +520,7 @@ already run off the room edge and been overwritten with `($80,$80)` (the "done" 
 finalize handler writes on overrun - not a per-room constant), so `$c20f` reads `0` simply
 because that side's carve had already finished.
 The carve cursor pairs (`+$18`/`+$1a`/`+$1c`/`+$1e` from the room header `$206b` points to,
-the same ones `Call_000_364a` compares) advance one cell per 16-tick delay cycle via each
+the same ones `Call_000_364a_BuildDirectionalBitmask` compares) advance one cell per 16-tick delay cycle via each
 finalize helper (`Call_000_3f56`/`Call_000_3fa3`/`Call_000_3f7c`/`Call_000_3fc9`). Each helper
 writes new terrain at the carved cell via a shared routine, one per axis: the east/west
 helpers (`Call_000_3fa3`/`Call_000_3fc9`) call bank 1 `$4031`, which checks whether the
@@ -723,7 +723,7 @@ into a 10-byte array, `$c272`-`$c27b` (reset to `$ff` = "none"):
    below, also uses).
 2. `$c271` ends up holding a **count of how many of the 9 slots were eligible**.
 3. If at least one slot was eligible, `Call_001_747b_PlaceGuaranteedItem` rolls one random byte in `[0, $c271)`
-   (`Call_000_0456`, a straightforward "random mod n" helper) - this is a **placement
+   (`Call_000_0456_CalculateRecordAddress`, a straightforward "random mod n" helper) - this is a **placement
    ordinal**, i.e. "the Nth eligible slot encountered during the floor's item-placement
    pass, 0-based" - then calls `Call_000_1267_LookupQuestLevelNibbleStat` (bank 0 `$1267`) -
    a quest+level lookup against a *third* table, bank 2 `$6da6` (right after the item-pool

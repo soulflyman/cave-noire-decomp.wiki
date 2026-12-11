@@ -24,7 +24,7 @@ the slot-reset loop (`ld hl,$c5c0; ld b,$24; ld de,$0010`).
 
 Traced the full spawn path for a new monster slot:
 
-1. `Call_001_4abe` (bank 1, `$4abe`) finds the first empty slot in the `$c5c0` array.
+1. `Call_001_4abe_FindEmptyMonsterSlot` (bank 1, `$4abe`) finds the first empty slot in the `$c5c0` array.
 2. `Jump_001_4a7f_InitMonsterSlot` (bank 1, `$4a7f`) zeroes the whole 16-byte slot, then fills offsets
    `$00`-`$03` from staging variables `$c224`/`$c227`/`$c225`/`$c226` (class index/type
    ID/row/col).
@@ -69,7 +69,7 @@ that indexes into the `$c5c0` monster array individually (rather than through th
 6-byte stat copy at spawn) was checked for a literal offset-`9` access
 (`ld a, $09` immediately followed by `rst RST_28`, the project's standard struct-offset
 idiom): none exist. The confirmed player/monster damage formula
-(`Call_001_5c47`/`Call_001_5c75_StageAttackerAttackStat`, bank 1 `$5c47`/`$5c75`) only ever reads struct offsets `$03`
+(`Call_001_5c47_StageDefenderDefenseStat`/`Call_001_5c75_StageAttackerAttackStat`, bank 1 `$5c47`/`$5c75`) only ever reads struct offsets `$03`
 and `$06`, never `$09`. So either `$09` is read through a path not yet located (a generic
 loop over offsets `$04`-`$09` wouldn't show up as a literal `$09` the way this search
 assumes), or it's effectively write-only in the traced code - set at spawn and never
@@ -135,7 +135,7 @@ factor - not confirmed with a specific unit, but no longer an unexplained myster
 There is **no single static "type ID -> class index" ROM table**. Traced the chain that
 actually produces the class value (`$c224`) at spawn:
 
-1. `Call_001_4997` (bank 1, `$4997`) iterates the 9 slots of the shared per-floor
+1. `Call_001_4997_ResolveActiveMonsterSpawnStats` (bank 1, `$4997`) iterates the 9 slots of the shared per-floor
    placement table at `$c300` (32-byte stride, same table the item-placement loop
    reads). Each slot's first byte, if nonzero, is a monster type ID, passed to
    `Call_001_49ad_ResolveMonsterSpawnStats`.
@@ -146,7 +146,7 @@ actually produces the class value (`$c224`) at spawn:
    - `[$c201]` (the type) indexes a WRAM table at `$c448` to pick a bucket `0`-`7`,
      which then selects one of 8 four-byte sub-records out of `$c441`, copied to
      `$c445`.
-3. `Call_001_49d0` reads `$c445[$c220]` (one byte per compass direction) into `c`, then
+3. `Call_001_49d0_ProcessMonsterSlots` reads `$c445[$c220]` (one byte per compass direction) into `c`, then
    calls `Call_001_4a48` with `b = [$c201]` (type) still carried along.
 4. `Call_001_4a48` writes `c` into `$c224` (class) and `b` into `$c227` (type) - two
    independent fields from the *same* per-quest/floor encounter descriptor, not one

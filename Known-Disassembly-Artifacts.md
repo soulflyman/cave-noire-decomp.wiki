@@ -77,7 +77,7 @@ implausible-word check only firing while no target had been found yet):
 
 - **Mislabeled real code as data.** Before the "stop even after finding a target" fix,
   `$5c3e`'s `and $07` table was reported as a flat 8-entry (16-byte) block, which silently
-  swallowed 8 bytes of genuine code (`Call_001_5c47`). The mask alone can't catch this -
+  swallowed 8 bytes of genuine code (`Call_001_5c47_StageDefenderDefenseStat`). The mask alone can't catch this -
   it only says "at most 8", not "exactly 4".
 - **Overlapping regions, double-counted.** Three reported regions fully contained another
   reported region inside their own byte range (e.g. bank 1 `$6810`'s table ran straight
@@ -105,7 +105,7 @@ exactly that: open questions, not findings. Two bank 0 regions have now also bee
 by hand beyond the 3 already-known cases, and turned out to chain together:
 
 - The 12-entry table at `$05f4`-`$060c` (dispatch site bank 0 `$05f3`), reached from
-  `Call_000_05de` with the index taken straight from `[$c008]` (a per-object state
+  `Call_000_05de_GameStateUpdate` with the index taken straight from `[$c008]` (a per-object state
   counter, untouched by the `cp $03` branch right before the dispatch). All 12 decoded
   targets land on real, labeled instruction starts - 11 of them begin identically with
   `ld a, [$c009]`.

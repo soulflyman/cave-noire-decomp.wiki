@@ -16,7 +16,7 @@ fastest way to contribute.
 - ~~**"!!" floor-crack warning / hole-jump mechanic**~~ — confirmed, and it turns out
   they're the same tile: raw tile value `$1d` is completely harmless to stand on, but a
   fast double-press of the facing direction jumps two tiles at once, skipping it entirely.
-  The `Call_000_3772`/`$0f` "hole-jump icon" hypothesis was a dead end - no such tile exists
+  The `Call_000_3772_CheckRoomTileFor0F`/`$0f` "hole-jump icon" hypothesis was a dead end - no such tile exists
   in the tested room; what the community calls "a hole" is this same crack tile. See
   [Dungeon Mechanics](Dungeon-Mechanics). Still open: the exact code that detects the fast
   double-press and triggers the 2-tile jump.
@@ -372,7 +372,7 @@ fastest way to contribute.
 - ~~**The actual code that writes the resolved quest target into `$c16b`/`$c16d`/`$c16e`/
   `$c170` at quest start**~~ — fully resolved live (gearboy-mcp session, write-breakpoints on
   all four addresses, re-firing live on every quest-select screen change): bank 0
-  `$1044`-`$1045` (`LD A,(HL)` / `LD (DE),A`, reached from `Call_000_05de` → `$0834` →
+  `$1044`-`$1045` (`LD A,(HL)` / `LD (DE),A`, reached from `Call_000_05de_GameStateUpdate` → `$0834` →
   `$1034`). Both operands come from one indirect lookup: `$1034` switches to ROM bank 2 and
   indexes a 4-byte-per-type header at `$6dfc`+`4*type` (bank 2, `$6e00`-`$6e0f`) whose entry
   directly supplies `DE` (the WRAM target address, read as the entry's first 2 bytes) *and*,
