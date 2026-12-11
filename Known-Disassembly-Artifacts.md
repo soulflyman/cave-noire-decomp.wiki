@@ -230,7 +230,7 @@ and 3 TABLE verdicts, which manual verification split three ways:
 - **bank_001 `$79bd`** - confirmed real. `and $03` / `pop hl` / `rst RST_00`: the `pop hl`
   provably doesn't touch `A`, so the mask bound (4 entries) still applies even though it's
   not the instruction immediately before the `rst`. Its 4 entries point backward to
-  earlier call-stub code (`$4860`/`$487e`/`$4896`/`$48ae`, matching real `Call_001_48e3`-
+  earlier call-stub code (`$4860`/`$487e`/`$4896`/`$48ae`, matching real `Call_001_48e3_CheckMonsterAtOffsetPosition`-
   style instruction starts exactly), which is why the forward-pointer heuristic couldn't
   confirm it on its own. Folded into the scanner's mask-bound check as a one-instruction
   lookback restricted to a short safelist of `A`-preserving instructions (see
@@ -249,15 +249,15 @@ A second OpenRouter batch was run over the 85 still-open sites (86 minus `$79bd`
 second opinion; 88 of 89 came back GARBAGE, and exactly one came back TABLE: bank_001
 `$7a22` - the same site right after the already-rejected `$7a19`. Reading its actual
 function context (not just the raw bytes) settled both at once: mgbdis's listing has
-`Jump_001_7a19`/`jr_001_7a19` as a real label, reached by a `jr` and a `jp` from elsewhere
+`Jump_001_7a19_RstJumpTableTrampoline`/`jr_001_7a19` as a real label, reached by a `jr` and a `jp` from elsewhere
 in the file; its table (4 entries: `$45be`/`$45b0`/`$45cc`/`$45da`) ends exactly at
-`Call_001_7a22`, which is itself `call`ed once from `$79f7`. `Call_001_7a22`'s entire body
+`Call_001_7a22_RstJumpTableTrampoline`, which is itself `call`ed once from `$79f7`. `Call_001_7a22_RstJumpTableTrampoline`'s entire body
 is a single-byte `rst RST_00` - a reusable dispatch *stub*, called with a pre-set `A` the
-way `Call_001_7a22` is - and its own table (4 entries: `$45ef`/`$45e8`/`$45f6`/`$45fd`)
-ends exactly at `Call_001_7a2b`, which is `call`ed four separate times from elsewhere.
+way `Call_001_7a22_RstJumpTableTrampoline` is - and its own table (4 entries: `$45ef`/`$45e8`/`$45f6`/`$45fd`)
+ends exactly at `Call_001_7a2b_CheckC241SpecialOrC242Nonzero`, which is `call`ed four separate times from elsewhere.
 Both boundaries are proven by mgbdis's own call graph, not by guesswork - which means the
 earlier verdict rejecting `$7a19` (because the bytes right after its table didn't look
-like sensible code) was simply wrong: those bytes are `Call_001_7a22`'s *own* one-byte
+like sensible code) was simply wrong: those bytes are `Call_001_7a22_RstJumpTableTrampoline`'s *own* one-byte
 body plus its table, not nonsense, and I'd stopped looking one table too early.
 
 This is strong enough, and general enough, to be worth a fourth scanner strategy

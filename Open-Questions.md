@@ -20,7 +20,7 @@ fastest way to contribute.
   in the tested room; what the community calls "a hole" is this same crack tile. See
   [Dungeon Mechanics](Dungeon-Mechanics). Still open: the exact code that detects the fast
   double-press and triggers the 2-tile jump.
-- ~~**"?" secret-wall warning icon**~~ — confirmed, and the `Call_000_2f48`/`$09` hypothesis
+- ~~**"?" secret-wall warning icon**~~ — confirmed, and the `Call_000_2f48_SetRoomTileMatch09Or7F`/`$09` hypothesis
   was wrong (same lesson as the hole-jump one): the real mechanism is `$c125` state 23
   (`Jump_000_3e89_SecretPassageDispatch`), gated by a per-room, per-direction bitmask at
   `$c20f`. Bumping a wall with its bit set starts a ~64-tick delay, then permanently clears

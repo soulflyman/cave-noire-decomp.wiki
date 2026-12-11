@@ -214,8 +214,8 @@ Three structurally similar routines were found that match this description close
 
 | Routine | Trigger | Icon tile | Hypothesis |
 |---|---|---|---|
-| `Call_000_2f3f` → `Jump_000_3323` | Random check (`Call_000_3e08_RoomBoundsCheck`) + tile ID match (`$1d`/`$23`) | `$5a` | "!!" floor crack warning |
-| `Call_000_2f48` → `Jump_000_3327` | Random check + tile ID match (`$09`), scanned across all 4 directions | `$42` | Hypothesized as the "?" secret wall warning - **not confirmed; the real reveal mechanism is a completely different routine, see below** |
+| `Call_000_2f3f_SetRoomTileMatch1dOr23` → `Jump_000_3323_WriteTwoSpriteEntries5a` | Random check (`Call_000_3e08_RoomBoundsCheck`) + tile ID match (`$1d`/`$23`) | `$5a` | "!!" floor crack warning |
+| `Call_000_2f48_SetRoomTileMatch09Or7F` → `Jump_000_3327_WriteTwoSpriteEntries42` | Random check + tile ID match (`$09`), scanned across all 4 directions | `$42` | Hypothesized as the "?" secret wall warning - **not confirmed; the real reveal mechanism is a completely different routine, see below** |
 | `Call_000_3772_CheckRoomTileFor0F` → `Jump_000_332b_WriteTwoSpriteEntries` | Deterministic tile check (`== $0f`), no randomness | `$56` | Hypothesized as a hole-jump icon - **not confirmed, likely wrong** (see below) |
 
 All three converge on shared drawing code (`jr_000_332d`) that writes a small 2-tile sprite
@@ -227,7 +227,7 @@ direction you're facing"): the `Call_000_3772_CheckRoomTileFor0F`/`$0f` hypothes
 - an exhaustive scan of the entire reachable room (decoded properly, see the room-layout
 address formula below) found zero cells with raw value `$0f`. The tile the player was
 standing next to instead had raw value `$1d` (29) - the **same raw tile ID that
-`Call_000_2f3f`/`Jump_000_3323` checks for** (the "!!" floor crack warning). Standing on it
+`Call_000_2f3f_SetRoomTileMatch1dOr23`/`Jump_000_3323_WriteTwoSpriteEntries5a` checks for** (the "!!" floor crack warning). Standing on it
 normally is completely harmless (confirmed over 100+ idle frames, no HP loss, no delayed
 effect) - the hazard described by the community as "a hole" and the game's "!!" crack
 warning are the same tile.
@@ -257,7 +257,7 @@ address independently observed via a `Call_000_3772_CheckRoomTileFor0F` register
 current room be reconstructed as a clean grid directly from a savestate.
 
 Two more structurally identical "scan all 4 directions for a matching tile ID" routines
-exist in the item-effect code (`Call_000_2f48` used from `$53a2`, `Call_000_2f4c_CheckRoomTileMatches22Or7F` used from
+exist in the item-effect code (`Call_000_2f48_SetRoomTileMatch09Or7F` used from `$53a2`, `Call_000_2f4c_CheckRoomTileMatches22Or7F` used from
 `$572c`) — plausibly the "Ganseki" (fill hole/rock barrier) and "Oriru" (place stairs on
 adjacent tile) item effects, which both need to find a qualifying adjacent tile. Not
 individually confirmed from code, but the official English instruction booklet
@@ -415,7 +415,7 @@ speech bubble shown above the player's head (and, per the description, also show
 further left/right along the same wall segment - the warning is three tiles wide, the real
 passage is the middle one).
 
-The original `Call_000_2f48`/`$09` hypothesis above turned out to be another dead end here,
+The original `Call_000_2f48_SetRoomTileMatch09Or7F`/`$09` hypothesis above turned out to be another dead end here,
 same lesson as the hole-jump investigation: that routine was never called during the entire
 test (hooked, zero hits), even though the "?" bubble was visibly on-screen and the passage
 genuinely opened.
@@ -781,7 +781,7 @@ itself, via three Fairy-quest-gated (`$c101==4`) sub-calls that only fire while 
 
 - `Call_000_29ca_PlaceFairyCage` (bank 0 `$29ca`) writes terrain `$22` (Fairy Cage, confirmed in
   `tools/sprite_index.yaml`) into the room at `$c426`, via the same room-tile writer
-  (`Call_000_12d9`) that `Call_000_299e_PlaceFloorStairs` (just above it in the same `Call_000_2981_PlaceFloorSpecialFeatures` call
+  (`Call_000_12d9_ReadC202RecordByte1`) that `Call_000_299e_PlaceFloorStairs` (just above it in the same `Call_000_2981_PlaceFloorSpecialFeatures` call
   chain) uses to place the floor's stairs (`$10`) into the room at `$c423`. If `$c423 ==
   $c426` (stairs and cage land in the same room), the cage write runs *after* the stairs
   write and overwrites it - which is exactly why the existing [Item System](Item-System)
