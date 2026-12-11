@@ -529,7 +529,7 @@ and `$2d8b`-table class has bit 7 set - the same bit `Call_000_3610_ResolveDirec
 `$c126=7` wall-bump branch; verified directly: bit 7 is set for every raw value checked
 except `$09`) and indexes a table at bank 1 `$4086` (read directly from ROM, since mgbdis
 misdecodes it as code): `[$09, $28, $29, $25]` - index `3` (both neighbors solid) writes
-`$25`. The north/south helpers (`Call_000_3f56`/`Call_000_3f7c`, via `Call_000_3fee`) mirror
+`$25`. The north/south helpers (`Call_000_3f56`/`Call_000_3f7c`, via `Call_000_3fee_CheckEastWestNeighborWalls`) mirror
 this on the perpendicular axis - checking **west**/**east** neighbors instead - against a
 second table at bank 1 `$402d`: `[$09, $26, $27, $24]`, where index `3` writes `$24`, the
 already-user-reported secret-passage opening tile. So `$25` is a horizontal (east/west)

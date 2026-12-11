@@ -117,7 +117,7 @@ class 24-31: 2, 4, 8, 0, 1, 1, 1
 Every value is `0`, `1`, `2`, `4`, or `8` - a small power-of-2 set, the classic shape of a
 size/weight *tier* rather than an arbitrary stat. It's read in two unrelated places:
 
-- `Jump_000_3960` (bank 0 `$3960`): looks up this table for a monster's class and, if the
+- `Jump_000_3960_CheckMonsterSizeTierForExtraAnim` (bank 0 `$3960`): looks up this table for a monster's class and, if the
   result is nonzero, runs extra animation handling (`Call_000_399c_OffsetOamCoordsAndClearSlots`) - consistent with
   "bigger/heavier monsters get an extra rendering step" (the multi-tile class-18 monster
   from `save_009` fits: table value `4`, nonzero).

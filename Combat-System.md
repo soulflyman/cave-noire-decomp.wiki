@@ -29,7 +29,7 @@ trampoline", see below):
 - `$c125` is the main state (24-entry table at `$3360` in `bank_000.asm`). State `6` =
   "adjacent target selection active" (`Call_000_3bae`); state `12` =
   "execute attack/pickup" (`Jump_001_5a59_ConfirmAttackOrPickup`, bank 1).
-- Inside state 6, `Call_000_3bc6` reads the newly-pressed button (`$c512`) and jumps to
+- Inside state 6, `Call_000_3bc6_DispatchViaRstJumpTable` reads the newly-pressed button (`$c512`) and jumps to
   `Call_000_3c4f_TrySelectDirection` (a direction), `Jump_000_3c7f_ConfirmAttack` (A), or
   `Jump_000_3c85_CancelTargeting` (B).
 - `Call_000_3c4f_TrySelectDirection` checks, for the pressed direction, whether a monster

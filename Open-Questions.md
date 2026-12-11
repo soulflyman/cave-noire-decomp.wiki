@@ -301,7 +301,7 @@ fastest way to contribute.
   test (`save_004.state`, 5 monsters across 3 rooms: only the 2 belonging to the current
   room changed). The replacement class is a floor-depth-indexed RNG pick (`Call_000_10c3_RollReplacementMonsterClass`
   rolling between two candidates staged from a per-floor table at bank 1 `$794d`), not
-  anything to do with `Call_000_2eb6` as first thought (that's an unrelated
+  anything to do with `Call_000_2eb6_DispatchByOccupantSizeTier` as first thought (that's an unrelated
   footprint/occupancy-grid cleanup step, not a respawn chooser). Live-tested: Crab
   (class `6`) → Tarantula (class `3`), and separately Minotaur (class `19`) → Tarantula in
   the multi-room test - not an in-place byte edit, the slot is cleared and respawned.
