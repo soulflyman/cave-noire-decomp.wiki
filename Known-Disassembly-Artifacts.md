@@ -112,7 +112,7 @@ by hand beyond the 3 already-known cases, and turned out to chain together:
 - One of those 12 targets, `$0a48`, itself reloads `[$c009]` and dispatches through a
   second table, the 11-entry one at `$0a4c`-`$0a62` (dispatch site `$0a4b`). All 11
   decoded targets land on real, labeled instruction starts too, mostly `call
-  Call_000_2f7c`.
+  Call_000_2f7c_CopyBufferByFlag`.
 
 `$0a48` landing exactly on one of `$05f3`'s own targets is a strong cross-check: it means
 these two tables are a genuine nested state/sub-state dispatch (`[$c008]` picks a state,

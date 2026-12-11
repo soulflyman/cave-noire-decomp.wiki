@@ -118,7 +118,7 @@ Every value is `0`, `1`, `2`, `4`, or `8` - a small power-of-2 set, the classic 
 size/weight *tier* rather than an arbitrary stat. It's read in two unrelated places:
 
 - `Jump_000_3960` (bank 0 `$3960`): looks up this table for a monster's class and, if the
-  result is nonzero, runs extra animation handling (`Call_000_399c`) - consistent with
+  result is nonzero, runs extra animation handling (`Call_000_399c_OffsetOamCoordsAndClearSlots`) - consistent with
   "bigger/heavier monsters get an extra rendering step" (the multi-tile class-18 monster
   from `save_009` fits: table value `4`, nonzero).
 - Item `$13`'s effect (`Call_001_4b08_RemoveMonsterSlot`, see [Item System](Item-System)): subtracts this
@@ -147,8 +147,8 @@ actually produces the class value (`$c224`) at spawn:
      which then selects one of 8 four-byte sub-records out of `$c441`, copied to
      `$c445`.
 3. `Call_001_49d0_ProcessMonsterSlots` reads `$c445[$c220]` (one byte per compass direction) into `c`, then
-   calls `Call_001_4a48` with `b = [$c201]` (type) still carried along.
-4. `Call_001_4a48` writes `c` into `$c224` (class) and `b` into `$c227` (type) - two
+   calls `Call_001_4a48_TrySpawnMonster` with `b = [$c201]` (type) still carried along.
+4. `Call_001_4a48_TrySpawnMonster` writes `c` into `$c224` (class) and `b` into `$c227` (type) - two
    independent fields from the *same* per-quest/floor encounter descriptor, not one
    derived from the other.
 

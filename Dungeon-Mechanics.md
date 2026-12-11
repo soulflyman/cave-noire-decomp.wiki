@@ -709,12 +709,12 @@ reading really was a one-tile sampling error, exactly as suspected.
 ## A per-floor guaranteed-item "bonus slot" roll (confirmed live end-to-end)
 
 Besides the already-documented 9-slot `$c300` object-placement table (monsters/items),
-there's a *second*, independent floor-setup step (`Call_001_7446`/`Call_001_747b_PlaceGuaranteedItem`, bank 1
+there's a *second*, independent floor-setup step (`Call_001_7446_ProcessNineEntries`/`Call_001_747b_PlaceGuaranteedItem`, bank 1
 `$7446`) that decides, for each new floor, whether one specific **guaranteed item** gets
 placed, and if so at which point during the floor's normal item-placement pass. It writes
 into a 10-byte array, `$c272`-`$c27b` (reset to `$ff` = "none"):
 
-1. For each of the 9 `$c300` room/object slots, `Call_000_12eb` (bank 0 `$12eb`) switches to
+1. For each of the 9 `$c300` room/object slots, `Call_000_12eb_SwitchRomBankFromOffset4` (bank 0 `$12eb`) switches to
    bank 3 and reads one byte from a per-quest/floor template at bank 3 `$5655` - indexed by
    `$c202` using the exact same 4-byte-header-then-index scheme already confirmed for the
    monster type→class encounter data at bank 3 `$6a75` (see [Monster System](Monster-System)
@@ -751,7 +751,7 @@ which of `$c272`-`$c27b` got written, **not** the ordinal value stored in it) se
 During the floor's normal per-room item-placement pass (the four quest-type handlers at
 bank 1 `$74fa`/`$7524`/`$7549`/`$7574`, dispatched by `$c101`, Monster/Gold/Orb/Fairy
 respectively), a running counter `$c270` increments once per eligible slot (same
-eligibility test as step 1) as it's processed. `Call_001_759c` (bank 1 `$759c`) compares
+eligibility test as step 1) as it's processed. `Call_001_759c_CheckAIn10ByteRange` (bank 1 `$759c`) compares
 that counter's *pre*-increment value against the 10 bytes `$c27b` down to `$c272` (a linear
 scan, `dec hl` each step) and reports which position matched, if any:
 
@@ -764,17 +764,17 @@ scan, `dec hl` each step) and reports which position matched, if any:
   rolls the slot-1 item (Orb `$07`) whenever the match happens to land exactly on slot
   position 1 *and* `$c103 < 2` (see below).
 - **Match**: the slot's fixed item (from the `$7591` table above) is placed instead of a
-  random roll, via `Jump_001_4f1c` - which sets **bit 7** of the item type before handing it
+  random roll, via `Jump_001_4f1c_SetC18fBit7` - which sets **bit 7** of the item type before handing it
   to the placement routine. Bit 7 here is the already-documented closed-chest flag (see
   "Chest/item pickup flow" above - a `$d500` cell with bit 7 set is a still-closed chest
   containing that item) - exactly the same flag an ordinary random roll also sets, so
   a guaranteed item still shows up as a normal chest, not as a special always-visible pickup.
-  The only placements that skip the chest wrap and go straight to `Jump_001_4f24`/`$4f27`
+  The only placements that skip the chest wrap and go straight to `Jump_001_4f24_CheckRoomTileOverlayForZero`/`$4f27`
   (bare floor item) are the Gold-quest `$10` default above and the Kagi placement below.
 
 **Slot 10 (`$c27b`, Kagi) never actually reaches this generic per-room pass** - the call
 order at bank 0 `$22bc`-`$22c2` is `$743f` (the roll above) → `Call_000_2981_PlaceFloorSpecialFeatures` → `$74bb` (the
-generic pass that calls `Call_001_759c`), and `Call_000_2981_PlaceFloorSpecialFeatures` unconditionally resets
+generic pass that calls `Call_001_759c_CheckAIn10ByteRange`), and `Call_000_2981_PlaceFloorSpecialFeatures` unconditionally resets
 `$c27b` back to `$ff` before `$74bb` ever runs. Instead, `Call_000_2981_PlaceFloorSpecialFeatures` consumes `$c27b`
 itself, via three Fairy-quest-gated (`$c101==4`) sub-calls that only fire while `$c103 < 2`
 (see "`$c103`" below) and `$c27b != $ff`:
@@ -795,7 +795,7 @@ itself, via three Fairy-quest-gated (`$c101==4`) sub-calls that only fire while 
 - `$c103` itself turns out to be unrelated to this array except as a shared gate: it is a
   general **quest-objective-met** flag (0 = not yet, 1 = momentarily, 2 = met), driven every
   frame by `$5d30` (bank 1, called from the main dungeon loop at bank 0 `$0b28`) comparing
-  quest progress against the quest+level target (`Call_001_5d40`), and reaching 2 fires
+  quest progress against the quest+level target (`Call_001_5d40_CompareIndexedBytes`), and reaching 2 fires
   `Jump_000_0c39_ExitDoorAppears` (`$c100=7`, sound `$2d`) - almost certainly the same "exit door appears"
   event already confirmed live in the tile-class dispatcher section above (`$c16a`/`$c16b`
   hitting the kill target). The `$c103 < 2` gates on both the Orb-quest slot-1 force-roll and

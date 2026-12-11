@@ -385,7 +385,7 @@ fastest way to contribute.
   Orb → `$c16d`=`01`, Fairy → `$c170`=`01`.
 - ~~**A second, independent per-floor "bonus feature" system** (`$c271`-`$c27a`)~~ — resolved:
   it's a guaranteed-item "bonus slot" roll, confirmed live end-to-end without needing a
-  floor-generation-time capture (the reader, `Call_001_759c`, scans *downward* from `$c27b`,
+  floor-generation-time capture (the reader, `Call_001_759c_CheckAIn10ByteRange`, scans *downward* from `$c27b`,
   which is why a literal-address grep for `$c272`-`$c27a` never found it). One of 10 fixed
   items (Orb, four Sword/Shield tiers, or Kagi) is guaranteed to appear somewhere on the
   floor, as a normal closed chest (or bare floor item for Gold's `$10` default and Kagi) -
